@@ -90,7 +90,7 @@ func startLifecycleExecutable(t *testing.T, executable, dir, sock, build string,
 
 func lifecycleFixture(t *testing.T) (serviceLayout, string) {
 	t.Helper()
-	dir, err := os.MkdirTemp("/tmp", "pfr-")
+	dir, err := os.MkdirTemp("", "pfr-")
 	if err != nil {
 		t.Fatal(err)
 	}

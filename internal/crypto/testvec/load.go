@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 )
 
@@ -55,10 +54,29 @@ type Vec struct {
 	SessS2C     string `json:"sess_s2c"`
 }
 
+// moduleRoot walks up from the test's working directory to go.mod. It avoids
+// runtime.Caller, which yields module-relative paths under -trimpath.
+func moduleRoot(t testing.TB) string {
+	t.Helper()
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			t.Fatal("go.mod not found above working directory")
+		}
+		dir = parent
+	}
+}
+
 func Load(t testing.TB) Vec {
 	t.Helper()
-	_, file, _, _ := runtime.Caller(0)
-	p := filepath.Join(filepath.Dir(file), "..", "..", "..", "proto", "pairfob-vectors.json")
+	p := filepath.Join(moduleRoot(t), "proto", "pairfob-vectors.json")
 	b, err := os.ReadFile(p)
 	if err != nil {
 		t.Fatal(err)

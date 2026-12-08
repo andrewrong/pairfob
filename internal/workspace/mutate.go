@@ -38,18 +38,29 @@ func MutateFile(root, expectedRoot, relative, newName, revision string, size, mo
 			return ErrInvalidPath
 		}
 	}
-	dir, err := os.Open(string(filepath.Separator))
+	// Open the canonical root once, then resolve everything below it by
+	// descriptor. Ancestors of the root are only traversed, never opened for
+	// reading, so a sandbox that denies reading them still allows this.
+	rootFd, err := unix.Open(canonical, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
+		return ErrInvalidPath
+	}
+	dir := os.NewFile(uintptr(rootFd), canonical)
+	defer func() { dir.Close() }()
+	// A root ancestor swapped for a symlink around the open must not redirect the
+	// mutation: the pinned descriptor must still be what the canonical path names.
+	var pinned, named unix.Stat_t
+	if err := unix.Fstat(int(dir.Fd()), &pinned); err != nil {
 		return err
 	}
-	defer func() { dir.Close() }()
-	// Resolve even the canonical absolute root by descriptor: a parent replaced
-	// with a symlink after canonicalization must not redirect the mutation.
-	parents := append(strings.Split(strings.TrimPrefix(canonical, "/"), "/"), components[:len(components)-1]...)
-	for _, component := range parents {
-		if component == "" {
-			continue
-		}
+	again, err := canonicalRoot(root)
+	if err != nil || again != canonical {
+		return ErrInvalidPath
+	}
+	if err := unix.Lstat(canonical, &named); err != nil || named.Dev != pinned.Dev || named.Ino != pinned.Ino {
+		return ErrInvalidPath
+	}
+	for _, component := range components[:len(components)-1] {
 		fd, openErr := unix.Openat(int(dir.Fd()), component, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 		if openErr != nil {
 			return ErrInvalidPath

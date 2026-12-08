@@ -179,7 +179,7 @@ func TestRealHerdrBootstrapWhenRequested(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir, err := os.MkdirTemp("/tmp", "pfhb-")
+	dir, err := os.MkdirTemp("", "pfhb-")
 	if err != nil {
 		t.Fatal(err)
 	}
