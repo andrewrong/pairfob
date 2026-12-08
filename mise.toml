@@ -1,0 +1,6 @@
+# Toolchain versions for local and agent sessions (foreman reads this file).
+# Go matches go.mod's toolchain line; Node and Bun match .github/workflows/ci.yml.
+[tools]
+go = "1.26.10"
+node = "24"
+bun = "1.4.2"
