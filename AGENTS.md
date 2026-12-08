@@ -81,7 +81,7 @@ For code navigation or cross-module changes, start with `docs/code-map.md`.
 | `pwa/src/lib/protocol` | browser protocol |
 | `pwa/src/lib` | UI pure functions and DOM helpers; `main.ts` only orchestrates |
 | `proto/` | frozen envelope, RPC schema, vectors, PGP words |
-| `scripts/verify.sh` | format, vet, Go tests (including race), PWA tests, Worker origin tests, typecheck, production build |
+| `scripts/verify.sh` | full gate: runs `verify-go.sh` (format, vet, Go tests including race, script tests) then `verify-web.sh` (PWA, Worker origin tests, typecheck, production build); CI runs the two as parallel jobs |
 | `scripts/install.sh` | one-line install of pairfob (checksum and user-level service) |
 | `scripts/release.sh` | cross-compile SemVer `dist/dl/pairfob-{os}-{arch}` + SHA256SUMS (`git tag vX.Y.Z`) |
 | `scripts/site-shots.ts` | render the homepage product stills `site/img/home/{en,zh}` from the `pwa/qa` fixtures; rerun after PWA screen changes |
