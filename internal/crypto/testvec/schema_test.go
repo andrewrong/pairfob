@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"sort"
 	"testing"
@@ -64,11 +63,7 @@ func requireExactObject(t *testing.T, defs map[string]schemaNode, name string, f
 }
 
 func TestRPCSchemaListsExactSurface(t *testing.T) {
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("locate test file")
-	}
-	raw, err := os.ReadFile(filepath.Join(filepath.Dir(file), "..", "..", "..", "proto", "rpc.schema.json"))
+	raw, err := os.ReadFile(filepath.Join(moduleRoot(t), "proto", "rpc.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

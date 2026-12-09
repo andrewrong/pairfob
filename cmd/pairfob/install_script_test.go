@@ -211,9 +211,11 @@ func TestInstallScriptKeepsLegacyBinaryWhenMigrationFails(t *testing.T) {
 
 func repoRoot(t *testing.T) string {
 	t.Helper()
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("caller")
+	// go test runs with the package directory as cwd; runtime.Caller paths are
+	// module-relative under -trimpath.
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
 	}
-	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
+	return root
 }
