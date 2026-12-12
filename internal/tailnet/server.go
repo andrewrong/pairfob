@@ -114,6 +114,7 @@ func (g *Gateway) handler() http.Handler {
 		panic(err)
 	}
 	files := http.FileServer(http.FS(static))
+	gz := &gzipCache{}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		recorded := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		defer func() {
@@ -150,6 +151,9 @@ func (g *Gateway) handler() http.Handler {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			} else {
 				w.Header().Set("Cache-Control", "no-store")
+			}
+			if gz.serve(w, r, static) {
+				return
 			}
 			files.ServeHTTP(w, r)
 		}
