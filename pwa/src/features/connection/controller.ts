@@ -29,6 +29,7 @@ import {
 
 import { createLivePolling } from "./polling";
 import { openPendingNotification } from "../settings/notifications";
+import { notePaneRead, resetPaneBackoff, unchangedPaneReads, watchUserSends } from "./pane-backoff";
 import { panePollDelayMs, shouldPullStatus } from "./poll-schedule";
 import {
   bindPaneRefresh,
@@ -114,16 +115,22 @@ const livePolling = createLivePolling({
     (currentScreen() === "pane" && Boolean(openPaneId()) && !isFullTerminal()) ||
     currentScreen() === "board"
   ),
-	 paneDelayMs: () => panePollDelayMs(isAgentChat(), selectedAgent()?.status === "working", currentScreen() === "board"),
+  paneDelayMs: paneFallbackDelayMs,
   refreshSnapshot: () => refreshSnapshot(),
   refreshPane: async () => {
     if (currentScreen() === "board") await refreshBoardPreviews();
     else await refreshPaneRead();
   },
 });
+
+/** Delay to the next fallback pane read; backs off while the open pane stays unchanged. */
+export function paneFallbackDelayMs(): number {
+  const unchanged = unchangedPaneReads(`${currentScreen()}:${openPaneId()}`);
+  return panePollDelayMs(isAgentChat(), selectedAgent()?.status === "working", currentScreen() === "board", unchanged);
+}
 const computerSessions = new ComputerSessions(3);
-const connectComputerSession: SessionConnector = (credential, observeP2PAttempt) =>
-  sessionOverWS(wsURLForOrigin(credential.endpointOrigin, credential.daemonId), credential, {
+const connectComputerSession: SessionConnector = (credential, observeP2PAttempt) => {
+  const session = sessionOverWS(wsURLForOrigin(credential.endpointOrigin, credential.daemonId), credential, {
 	 p2p: false,
     networkMode: connectionStore.get().networkMode,
     onP2PAttempt: (observation) => {
@@ -135,6 +142,9 @@ const connectComputerSession: SessionConnector = (credential, observeP2PAttempt)
       observeP2PAttempt(observation);
     },
   });
+  watchUserSends(session);
+  return session;
+};
 function monotonicNow(): number {
   return typeof performance === "undefined" ? Date.now() : performance.now();
 }
@@ -238,7 +248,7 @@ const sessionEventPorts = {
   retireAgentTraceReads: retireAgentTraceRefreshes,
   refreshRuntime: () => recoverVisibleSession(),
   refreshSnapshot: () => refreshSnapshot(),
-  wakePane: () => livePolling.wakePane(),
+  wakePane: () => { resetPaneBackoff(); livePolling.wakePane(); },
   preloadFullTerminal: preloadFullTerminalXterm,
   handleGuidedEvent: (event: SessionEvent) => guidedScrollController.handleEvent(event),
   handleFullTerminalEvent,
@@ -433,8 +443,10 @@ async function performPaneRead(owner: PaneReadOwner, startedAt: number): Promise
       // acknowledged a completion. Rendering every poll would remount the
       // pane and wipe an in-progress text selection over nothing.
       if (acknowledged && isDesk() && !keep) commitView();
+      notePaneRead(false, `${currentScreen()}:${openPaneId()}`);
       return { paneId, text: nextText, hash: nextHash, changed: false, startedAt, completedAt: monotonicNow() };
     }
+    notePaneRead(true, `${currentScreen()}:${openPaneId()}`);
     const observation = () => ({ paneId, text: nextText, hash: nextHash, changed: true, startedAt, completedAt: monotonicNow() });
     // Patch in place when the committed frame matches and no staged composition
     // holds: "patched" -> rendered now, "deferred" -> a held composition already
@@ -500,6 +512,7 @@ export async function refreshPaneRead(request: PaneRefreshRequest = {}): Promise
 export async function refreshFromSession(): Promise<void> {
   // Snapshot is authoritative for pane and occupant identity. Never race a
   // foreground/reconnect tail read against the identity it must belong to.
+  resetPaneBackoff();
   await refreshSnapshot();
   if (currentScreen() === "board") await refreshBoardPreviews();
   else if (currentScreen() === "pane" && openPaneId() && !isFullTerminal()) await refreshPaneRead();

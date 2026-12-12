@@ -28,7 +28,8 @@ import {
   sessionStore,
 } from "../session/session-store";
 import { resetGenerationsForTests } from "./generations";
-import { openPane, refreshPaneRead, stopPolling } from "./controller";
+import { openPane, paneFallbackDelayMs, refreshPaneRead, stopPolling } from "./controller";
+import { watchUserSends } from "./pane-backoff";
 
 let renders = 0;
 
@@ -386,5 +387,61 @@ describe("per-pane input mode", () => {
     releaseAppHost(countingHost);
     resetPaneReadFixture();
     renders = 0;
+  });
+});
+
+describe("pane poll backoff resets", () => {
+  let hash = "a".repeat(64);
+  const sent: string[] = [];
+  const fakeSession = () => ({
+    isConnected: () => true,
+    paneRead: async () => ({ text: hash.slice(0, 5), hash }),
+    sendText: async (_paneId: string, text: string) => { sent.push(text); },
+    sendKeys: async () => undefined,
+    promptAgent: async () => ({}),
+  });
+
+  beforeEach(async () => {
+    await resetBoardTestDOM();
+    resetGenerationsForTests();
+    registerSessionOwnerPreparer(registerSessionView);
+    hash = "a".repeat(64);
+    sent.length = 0;
+    bootDeskPane("idle");
+    attachLiveSession(fakeSession() as never);
+    act(() => { mountApp(); });
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      stopPolling();
+      unmountApp();
+      registerSessionOwnerPreparer(null);
+    });
+    resetPaneReadFixture();
+  });
+
+  async function backOff(): Promise<void> {
+    for (let i = 0; i < 7; i += 1) await act(async () => { await refreshPaneRead(); });
+    expect(paneFallbackDelayMs()).toBe(6_000);
+  }
+
+  test("a changed screen restores 1.5s", async () => {
+    // covers: A3
+    await backOff();
+    hash = "b".repeat(64);
+    await act(async () => { await refreshPaneRead(); });
+    expect(paneFallbackDelayMs()).toBe(1_500);
+  });
+
+  test("a local send restores 1.5s", async () => {
+    // covers: A3
+    const session = fakeSession();
+    watchUserSends(session as never);
+    attachLiveSession(session as never);
+    await backOff();
+    await session.sendText("p1", "ls");
+    expect(sent).toEqual(["ls"]);
+    expect(paneFallbackDelayMs()).toBe(1_500);
   });
 });

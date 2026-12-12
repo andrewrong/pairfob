@@ -4,9 +4,28 @@ export const AGENT_TRACE_IDLE_MS = 10_000;
 /** Board previews are informational; pokes still refresh them immediately. */
 export const BOARD_PREVIEW_FALLBACK_MS = 15_000;
 
-export function panePollDelayMs(agentChat: boolean, agentWorking: boolean, board = false): number {
-	if (board) return BOARD_PREVIEW_FALLBACK_MS;
-  return agentChat && !agentWorking ? AGENT_TRACE_IDLE_MS : PANE_READ_FALLBACK_MS;
+export const PANE_BACKOFF_MID_MS = 3_000;
+export const PANE_BACKOFF_MAX_MS = 6_000;
+
+/**
+ * Unchanged-screen backoff: 0-2 consecutive unchanged reads keep 1.5s, 3-5 give
+ * 3s, 6 and more give 6s. A working agent never backs off.
+ */
+function backoffDelayMs(unchangedReads: number): number {
+  if (unchangedReads >= 6) return PANE_BACKOFF_MAX_MS;
+  if (unchangedReads >= 3) return PANE_BACKOFF_MID_MS;
+  return PANE_READ_FALLBACK_MS;
+}
+
+export function panePollDelayMs(
+  agentChat: boolean,
+  agentWorking: boolean,
+  board = false,
+  unchangedReads = 0,
+): number {
+  if (board) return BOARD_PREVIEW_FALLBACK_MS;
+  if (agentWorking) return PANE_READ_FALLBACK_MS;
+  return agentChat ? AGENT_TRACE_IDLE_MS : backoffDelayMs(unchangedReads);
 }
 
 /**
