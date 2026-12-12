@@ -138,3 +138,19 @@ test("explicit agent status hints refresh the snapshot even for a different pane
   expect(pokeRefreshAction("pane", "p1", "p1", "agent_status")).toBe("snapshot");
   expect(pokeRefreshAction("pane", "p1", "p2", "agent_status")).toBe("snapshot");
 });
+
+describe("pane poll backoff", () => {
+  test("backs off an unchanged pane", () => {
+    // covers: A1
+    const delays = [0, 1, 2, 3, 5, 6, 7, 100].map((n) => panePollDelayMs(false, false, false, n));
+    expect(delays).toEqual([1_500, 1_500, 1_500, 3_000, 3_000, 6_000, 6_000, 6_000]);
+  });
+
+  test("working agent never backs off", () => {
+    // covers: A2
+    expect(panePollDelayMs(true, true, false, 50)).toBe(1_500);
+    expect(panePollDelayMs(false, true, false, 50)).toBe(1_500);
+    expect(panePollDelayMs(true, false, false, 50)).toBe(10_000);
+    expect(panePollDelayMs(false, false, true, 50)).toBe(15_000);
+  });
+});
