@@ -22,6 +22,7 @@ import (
 )
 
 func TestGatewayServesShellAndUpgradesWebSocket(t *testing.T) {
+	requireEmbeddedUI(t)
 	listener, err := Listen("127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -84,6 +85,7 @@ func TestGatewayServesShellAndUpgradesWebSocket(t *testing.T) {
 }
 
 func TestGatewayCachesOnlyFingerprintedStaticAssets(t *testing.T) {
+	requireEmbeddedUI(t)
 	listener, err := Listen("127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

@@ -77,9 +77,18 @@ func (w *statusWriter) WriteHeader(status int) {
 // loopback health listener.
 const HealthBody = `{"ok":true,"protocol":2}`
 
+// New serves the PWA embedded in the binary (ui/generated).
 func New(listener net.Listener, origin string) *Gateway {
+	static, err := fs.Sub(uiFiles, "ui/generated")
+	if err != nil {
+		panic(err)
+	}
+	return newWithStatic(listener, origin, static)
+}
+
+func newWithStatic(listener net.Listener, origin string, static fs.FS) *Gateway {
 	g := &Gateway{listener: listener, origin: strings.TrimRight(origin, "/"), routes: map[[16]byte]*client{}, clients: make(chan struct{}, maxClients)}
-	g.server = &http.Server{Handler: g.handler(), ReadHeaderTimeout: 5 * time.Second}
+	g.server = &http.Server{Handler: g.handler(static), ReadHeaderTimeout: 5 * time.Second}
 	return g
 }
 
@@ -108,10 +117,13 @@ func (g *Gateway) Send(frame envelope.Frame) error {
 	return c.send(frame)
 }
 
-func (g *Gateway) handler() http.Handler {
-	static, err := fs.Sub(uiFiles, "ui/generated")
-	if err != nil {
-		panic(err)
+const missingPWAMessage = "PWA is not embedded in this binary; run scripts/embed-pwa.sh and rebuild\n"
+
+func (g *Gateway) handler(static fs.FS) http.Handler {
+	_, indexErr := fs.Stat(static, "index.html")
+	hasIndex := indexErr == nil
+	if !hasIndex {
+		log.Printf("tailnet: static content has no index.html; run scripts/embed-pwa.sh and rebuild")
 	}
 	files := http.FileServer(http.FS(static))
 	gz := &gzipCache{}
@@ -137,6 +149,11 @@ func (g *Gateway) handler() http.Handler {
 		default:
 			if r.Method != http.MethodGet && r.Method != http.MethodHead {
 				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+				return
+			}
+			if !hasIndex {
+				w.Header().Set("Cache-Control", "no-store")
+				http.Error(w, missingPWAMessage, http.StatusServiceUnavailable)
 				return
 			}
 			if r.URL.Path == "/pair" || r.URL.Path == "/pair/" {
