@@ -16,7 +16,7 @@ and send keys back over Tailscale.
 
 The published installer still serves the older relay version. To use the
 Tailscale direct version on `main`, build it from source for now. You need
-macOS or Linux, Go 1.26, bun, Herdr 0.7+, and Tailscale connected on both the
+macOS or Linux, Go 1.27, bun, Herdr 0.7+, and Tailscale connected on both the
 computer and phone. The phone must be allowed to reach the computer's Tailscale
 IP on TCP port 18474.
 
@@ -83,7 +83,7 @@ vulnerabilities privately via [SECURITY.md](SECURITY.md).
 | Herdr plugin | Herdr 0.8.2 or newer |
 | Close a workspace from the phone | Herdr 0.9.0 or newer |
 | Phone / tablet | A current mobile browser and Tailscale on the same tailnet |
-| Build tools for this checkout | Go 1.26 and bun |
+| Build tools for this checkout | Go 1.27 and bun |
 
 ## Computer commands
 
