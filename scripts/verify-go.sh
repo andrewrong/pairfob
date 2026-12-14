@@ -7,6 +7,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 bash "$ROOT/scripts/embed-pwa.sh"
+# Tests that need the built PWA must fail, not skip, in the full gate.
+export PAIRFOB_REQUIRE_EMBEDDED_UI=1
 
 unformatted="$(gofmt -l ./cmd ./internal)"
 if [[ -n "$unformatted" ]]; then

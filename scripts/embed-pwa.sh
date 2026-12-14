@@ -9,3 +9,5 @@ BUN="${BUN:-bun}"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 cp -R "$ROOT/pwa/dist/." "$OUT/"
+# go:embed needs the committed placeholder so clean checkouts compile.
+touch "$OUT/.keep"

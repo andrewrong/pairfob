@@ -65,6 +65,7 @@ func assetsByExt(t *testing.T, exts ...string) []string {
 }
 
 func TestGatewayGzipsTextAssets(t *testing.T) {
+	requireEmbeddedUI(t)
 	// covers: A1
 	origin := startGzipGateway(t)
 	names := assetsByExt(t, ".js", ".css")
@@ -101,6 +102,7 @@ func TestGatewayGzipsTextAssets(t *testing.T) {
 }
 
 func TestGatewayServesIdentityWithoutGzip(t *testing.T) {
+	requireEmbeddedUI(t)
 	// covers: A2
 	origin := startGzipGateway(t)
 	name := assetsByExt(t, ".js")[0]
@@ -120,6 +122,7 @@ func TestGatewayServesIdentityWithoutGzip(t *testing.T) {
 }
 
 func TestGatewayGzipScope(t *testing.T) {
+	requireEmbeddedUI(t)
 	// covers: A3
 	origin := startGzipGateway(t)
 	resp, body := rawGet(t, origin+"/", "gzip")
