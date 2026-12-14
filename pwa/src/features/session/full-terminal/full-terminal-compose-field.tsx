@@ -5,6 +5,7 @@ import { OPERATION_INPUT_LIMITS } from "../../../lib/operations";
 import { isDesk } from "../../../app/viewport";
 import { bindFullTerminalCompose } from "./full-terminal-compose";
 import { AttachButton } from "../attachments/attach-button";
+import { VoiceButton } from "../voice/voice-button";
 import { phoneEnterKeyHint } from "../compose-keys";
 import { fitComposeHeight } from "../compose-size";
 import { usePreferences } from "../../settings/hooks";
@@ -58,6 +59,7 @@ export function FullTerminalCompose({ send }: FullTerminalComposeProps) {
   return <form ref={formRef} className="full-terminal-compose-form">
     <label className="sr-only" htmlFor="full-terminal-compose">{aria}</label>
     <AttachButton />
+    <VoiceButton />
     <ComposeFrame field={fieldRef} draft={compose.composeDraft} live={false} focused={compose.composeFocused}
       foldable={phone} onResize={() => { if (fieldRef.current) fitComposeHeight(fieldRef.current); }}>
       <textarea

@@ -10,6 +10,7 @@ import {
   subscribeComposeView,
 } from "./compose";
 import { AttachButton } from "../attachments/attach-button";
+import { VoiceButton } from "../voice/voice-button";
 import { phoneEnterKeyHint } from "../compose-keys";
 import { useCompose, useSession } from "../hooks";
 import { usePreferences } from "../../settings/hooks";
@@ -69,6 +70,7 @@ export function SessionCompose({ includeBack }: SessionComposeProps) {
       {pending ? t("compose.pendingStatus", { n: Array.from(snap.pendingText).length }) : ""}
     </span>
     <AttachButton />
+    {!snap.live && <VoiceButton />}
     <ComposeFrame field={inputRef} draft={snap.live ? "" : snap.draft} live={snap.live} focused={focused}
       foldable={includeBack} onResize={() => { if (inputRef.current) sizeCompose(inputRef.current); }}>
       <textarea
