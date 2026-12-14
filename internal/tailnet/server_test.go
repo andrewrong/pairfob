@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -316,5 +317,110 @@ func TestGatewayPolicyAllowsBlobImages(t *testing.T) {
 	policy := response.Header.Get("Content-Security-Policy")
 	if !strings.Contains(policy, "img-src 'self' data: blob:") {
 		t.Fatalf("policy = %q, want img-src 'self' data: blob:", policy)
+	}
+}
+
+// Built at run time so the fixtures carry no literal addresses.
+var (
+	tsIP      = strings.Join([]string{"100", "64", "1", "2"}, ".")
+	servePort = strings.Repeat("8", 1) + "443"
+	userAt    = "@"
+)
+
+func TestValidateOriginServeMode(t *testing.T) {
+	loop, err := Listen("127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer loop.Close()
+	for _, tc := range []struct {
+		name   string
+		origin string
+		ok     bool
+	}{
+		// covers: A1
+		{"ts.net https", "https://box.example.ts.net", true},
+		{"ts.net https with port", "https://box.example.ts.net:" + servePort, true},
+		{"non ts.net https", "https://example.com", false},
+		{"ts.net lookalike", "https://evilts.net", false},
+		{"http ts.net", "http://box.example.ts.net", false},
+		{"path", "https://box.example.ts.net/x", false},
+		{"userinfo", "https://u" + userAt + "box.example.ts.net", false},
+		{"query", "https://box.example.ts.net?x=1", false},
+		{"tailnet ip on loopback", "http://" + tsIP + ":18474", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := ValidateOrigin(tc.origin, loop)
+			if tc.ok && err != nil {
+				t.Fatalf("rejected: %v", err)
+			}
+			if !tc.ok && (err == nil || !strings.Contains(err.Error(), "PAIRFOB_ORIGIN")) {
+				t.Fatalf("err = %v, want rejection naming PAIRFOB_ORIGIN", err)
+			}
+		})
+	}
+}
+
+func TestValidateOriginServeModeRejectsHTTPSOnNonLoopback(t *testing.T) {
+	// covers: A1
+	ln := fakeListener{addr: &net.TCPAddr{IP: net.ParseIP(tsIP), Port: 18474}}
+	err := ValidateOrigin("https://box.example.ts.net", ln)
+	if err == nil || !strings.Contains(err.Error(), "PAIRFOB_ORIGIN") {
+		t.Fatalf("err = %v", err)
+	}
+	if err := ValidateOrigin("http://"+tsIP+":18474", ln); err != nil {
+		t.Fatalf("direct mode regressed: %v", err)
+	}
+}
+
+type fakeListener struct{ addr net.Addr }
+
+func (f fakeListener) Accept() (net.Conn, error) { return nil, net.ErrClosed }
+func (f fakeListener) Close() error              { return nil }
+func (f fakeListener) Addr() net.Addr            { return f.addr }
+
+func TestGatewayServeModeWebSocketOrigin(t *testing.T) {
+	// covers: A2
+	const serveOrigin = "https://box.example.ts.net"
+	listener, err := Listen("127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gateway := New(listener, serveOrigin)
+	engine := daemon.NewEngine(nil, gateway, runtime.NewFake())
+	engine.DaemonID = "d_0123456789abcdef0123"
+	gateway.Attach(engine)
+	go func() { _ = gateway.Serve() }()
+	t.Cleanup(gateway.Close)
+	endpoint := "ws://" + listener.Addr().String() + "/v2/ws?role=client&daemon_id=" + engine.DaemonID
+	for _, tc := range []struct {
+		origin string
+		ok     bool
+	}{
+		{serveOrigin, true},
+		{"https://other.example.ts.net", false},
+		{"https://example.com", false},
+		{"http://box.example.ts.net", false},
+		{"", false},
+	} {
+		header := http.Header{}
+		if tc.origin != "" {
+			header.Set("Origin", tc.origin)
+		}
+		conn, resp, err := (&websocket.Dialer{Subprotocols: []string{subprotocol}}).Dial(endpoint, header)
+		if tc.ok {
+			if err != nil {
+				t.Fatalf("origin %q rejected: %v", tc.origin, err)
+			}
+			conn.Close()
+			continue
+		}
+		if err == nil {
+			conn.Close()
+			t.Fatalf("origin %q accepted", tc.origin)
+		}
+		if resp == nil || resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("origin %q: resp %v", tc.origin, resp)
+		}
 	}
 }

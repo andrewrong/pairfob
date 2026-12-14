@@ -1,7 +1,7 @@
 import { b64url, b64urlDecode, normalizeCrockford } from "./protocol/bytes.ts";
 import { validDaemonId } from "./identifiers.ts";
 import type { MuxProtocol } from "./protocol/mux.ts";
-import { isTailnetIPv4 } from "./tailnet-ip.ts";
+import { isTailnetIPv4, isTailscaleServeOrigin } from "./tailnet-ip.ts";
 
 export interface FragmentPairing {
   v: 1 | 2;
@@ -112,7 +112,7 @@ export function parsePairingFragment(hash: string): FragmentPairing | null {
 export function parsePairingURL(raw: string, expectedOrigin: string): FragmentPairing | null {
 	try {
 		const url = new URL(raw, expectedOrigin);
-		const remoteTailnet = url.protocol === "http:" && isTailnetIPv4(url.hostname) && url.port === "18474";
+		const remoteTailnet = (url.protocol === "http:" && isTailnetIPv4(url.hostname) && url.port === "18474") || isTailscaleServeOrigin(url);
 		if ((url.origin !== expectedOrigin && !remoteTailnet) || url.search) return null;
 		if (url.pathname !== "/pair" && url.pathname !== "/pair/") return null;
 		const pairing = parsePairingFragment(url.hash);
