@@ -15,6 +15,7 @@ const RPC_ERROR_CODES = new Set([
   "kicked", "daemon_offline", "replay", "sas_required", "fp_mismatch", "forbidden",
   "invalid_argument", "unsupported", "conflict", "agent_not_found", "worktree_not_found",
   "transcript_unavailable", "unknown_outcome", "partial_failure",
+  "transcribe_busy", "transcribe_unavailable", "transcribe_failed",
 ]);
 const POKE_REASONS = new Set(["agent_status", "herdr_offline", "herdr_online", "daemon_replaced", "agent_trace"]);
 

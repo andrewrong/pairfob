@@ -124,6 +124,8 @@ export async function trackMutationDelivery<T>(runOnce: (markSent: () => void) =
   }
 }
 
+// The daemon retries a busy engine for up to ~130 s before giving up.
+const TRANSCRIBE_RPC_TIMEOUT_MS = 150_000;
 class ReconnectingSession implements LiveSession {
   private readonly recovery = new RecoveryDiagnostics();
   connectionRecovery = this.recovery.context;
@@ -413,6 +415,11 @@ class ReconnectingSession implements LiveSession {
     parseUploadStateV2(await this.mutationRPC("WorkspaceUploadCommitV2", withOperationID({ pane_id: paneId, upload_id: uploadId })), uploadId);
   workspaceUploadCancelV2 = async (paneId: string, uploadId: string): Promise<UploadState> =>
     parseUploadStateV2(await this.mutationRPC("WorkspaceUploadCancelV2", withOperationID({ pane_id: paneId, upload_id: uploadId })), uploadId);
+  transcribeAudio = async (uploadId: string): Promise<{ text: string }> => {
+    const result = await this.readRPC("TranscribeAudio", { upload_id: uploadId }, TRANSCRIBE_RPC_TIMEOUT_MS);
+    if (!isRecord(result) || typeof result.text !== "string") throw new ProtocolError("bad_message", "TranscribeAudio 响应格式错误");
+    return { text: result.text };
+  };
   gitStatus = async (paneId: string) => parseGitStatus(await this.readRPC("GitStatus", { pane_id: paneId }));
   gitDiff = async (paneId: string, path: string, layer: GitLayer) =>
     parseGitDiff(await this.readRPC("GitDiff", { pane_id: paneId, path, layer }));

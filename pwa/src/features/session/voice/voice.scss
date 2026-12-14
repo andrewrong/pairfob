@@ -1,0 +1,75 @@
+/* Voice input button in the compose controls: mic, recording timer with a red
+   dot, transcribing spinner, cancel, and a short failure notice. */
+
+.dock-form,
+.full-terminal-compose-form {
+  position: relative;
+}
+
+.voice-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 46px;
+  min-height: 46px;
+  padding: 0 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 13px;
+  color: var(--ink);
+}
+
+.voice-btn.voice-recording {
+  border-color: #e5484d;
+}
+
+.voice-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.voice-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e5484d;
+}
+
+.voice-cancel {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-height: 46px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+}
+
+.voice-spin {
+  animation: voice-spin 1s linear infinite;
+}
+
+@keyframes voice-spin {
+  to { transform: rotate(360deg); }
+}
+
+.voice-notice {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 4px);
+  font-size: 12px;
+  color: #e5484d;
+}
+
+.voice-notice[hidden] {
+  display: none;
+}

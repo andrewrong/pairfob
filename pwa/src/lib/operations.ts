@@ -19,6 +19,7 @@ export const OPERATION_CAPABILITY_KEYS = [
   "upload_file",
   "upload_file_v2",
   "agent_trace_sessions",
+  "transcribe_audio",
 ] as const;
 
 export type OperationCapability = typeof OPERATION_CAPABILITY_KEYS[number];
@@ -42,6 +43,7 @@ export const NO_OPERATION_CAPABILITIES: OperationCapabilities = {
   upload_file: false,
   upload_file_v2: false,
   agent_trace_sessions: false,
+  transcribe_audio: false,
 };
 
 export const OPERATION_INPUT_LIMITS = {
@@ -359,7 +361,7 @@ export function parseRuntimeOperationsConfig(value: unknown): RuntimeOperationsC
 	const rawCapabilities = isRecord(config.capabilities) ? config.capabilities : {};
 	const capabilities = { ...NO_OPERATION_CAPABILITIES };
 	const capabilityKeys = Object.keys(rawCapabilities);
-	const optionalCapabilities = new Set(["agent_inspect", "rename_file", "delete_file", "upload_file", "upload_file_v2", "agent_trace_sessions"]);
+	const optionalCapabilities = new Set(["agent_inspect", "rename_file", "delete_file", "upload_file", "upload_file_v2", "agent_trace_sessions", "transcribe_audio"]);
 	const capabilitiesValid = capabilityKeys.every((key) => (OPERATION_CAPABILITY_KEYS as readonly string[]).includes(key))
 		&& OPERATION_CAPABILITY_KEYS.every((key) => typeof rawCapabilities[key] === "boolean"
       || (optionalCapabilities.has(key) && !(key in rawCapabilities)));

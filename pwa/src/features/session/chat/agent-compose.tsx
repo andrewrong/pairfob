@@ -23,6 +23,7 @@ import { canSend, leaveAgentChat, refreshAgentTrace, stickAgentStream, submitAge
 import { publishAgentChatUI } from "./agent-chat-ui";
 import { Button } from "../../../shared/ui/primitives";
 import { AttachButton } from "../attachments/attach-button";
+import { VoiceButton } from "../voice/voice-button";
 import { fitComposeHeight } from "../compose-size";
 import { phoneEnterKeyHint, returnAddsNewline } from "../compose-keys";
 import { acceptComposePaste, attachmentMessage, markSentAttachments, requestSend, resetSendGate } from "../guided/send-gate";
@@ -166,6 +167,7 @@ export function AgentCompose() {
     <AttachmentTray compact={keyboardOpen} />
     <form className="dock-form" onSubmit={event => { event.preventDefault(); void submitAgentMessage(); }}>
       <AttachButton />
+      <VoiceButton />
       <ComposeFrame field={input} draft={draft} live={false} focused={compose.composeFocused} foldable={phone}
         onResize={() => { if (input.current) sizeField(input.current); }}>
         <textarea ref={input} rows={1} enterKeyHint={phone ? phoneEnterKeyHint() : "send"} maxLength={OPERATION_INPUT_LIMITS.prompt}
