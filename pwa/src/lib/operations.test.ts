@@ -78,9 +78,20 @@ describe("runtime operation config", () => {
     const { rename_file, delete_file, upload_file, upload_file_v2, ...legacy } = NO_OPERATION_CAPABILITIES;
     expect(parseRuntimeOperationsConfig(config(legacy)).capabilities).toEqual(NO_OPERATION_CAPABILITIES);
     expect(() => parseRuntimeOperationsConfig(config({ ...legacy, rename_file: "true" }))).toThrow();
-    expect(() => parseRuntimeOperationsConfig(config({ ...legacy, file_actions: true }))).toThrow();
     expect(() => parseRuntimeOperationsConfig(config({ ...legacy, upload_file: 1 }))).toThrow();
     expect(() => parseRuntimeOperationsConfig(config({ ...legacy, upload_file_v2: "yes" }))).toThrow();
+  });
+
+  test("ignores unknown capability keys", () => {
+    // covers: A1
+    const parsed = parseRuntimeOperationsConfig(config({ ...NO_OPERATION_CAPABILITIES, future_feature: true }));
+    expect(parsed.capabilities).toEqual(NO_OPERATION_CAPABILITIES);
+    expect("future_feature" in parsed.capabilities).toBe(false);
+  });
+
+  test("rejects non-boolean known capability even with unknown keys present", () => {
+    // covers: A2
+    expect(() => parseRuntimeOperationsConfig(config({ ...NO_OPERATION_CAPABILITIES, future_feature: true, history: "yes" }))).toThrow();
   });
 
   test("upload_file_v2 is optional (absent=false) and independent of upload_file", () => {
