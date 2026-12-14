@@ -88,8 +88,13 @@ async function flushRound(): Promise<void> {
   });
 }
 
-/** Flush until `condition` holds; fail after `timeoutMs` so a hang is loud. */
-async function waitUntil(condition: () => boolean, what: string, timeoutMs = 2000): Promise<void> {
+/**
+ * Flush until `condition` holds; fail after `timeoutMs` so a hang is loud. The
+ * deadline is wall-clock, so it is generous: a loaded CI runner must not turn a
+ * slow render into a false timeout (a real hang still fails, within bun's own
+ * per-test limit).
+ */
+async function waitUntil(condition: () => boolean, what: string, timeoutMs = 4000): Promise<void> {
   const deadline = performance.now() + timeoutMs;
   while (!condition()) {
     if (performance.now() > deadline) throw new Error(`timed out waiting for ${what}`);
