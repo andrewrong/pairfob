@@ -360,10 +360,9 @@ export function parseRuntimeOperationsConfig(value: unknown): RuntimeOperationsC
 
 	const rawCapabilities = isRecord(config.capabilities) ? config.capabilities : {};
 	const capabilities = { ...NO_OPERATION_CAPABILITIES };
-	const capabilityKeys = Object.keys(rawCapabilities);
 	const optionalCapabilities = new Set(["agent_inspect", "rename_file", "delete_file", "upload_file", "upload_file_v2", "agent_trace_sessions", "transcribe_audio"]);
-	const capabilitiesValid = capabilityKeys.every((key) => (OPERATION_CAPABILITY_KEYS as readonly string[]).includes(key))
-		&& OPERATION_CAPABILITY_KEYS.every((key) => typeof rawCapabilities[key] === "boolean"
+	// Unknown keys are ignored (forward compatible); only known keys are validated.
+	const capabilitiesValid = OPERATION_CAPABILITY_KEYS.every((key) => typeof rawCapabilities[key] === "boolean"
       || (optionalCapabilities.has(key) && !(key in rawCapabilities)));
 	if (!capabilitiesValid) badResult("GetConfig capabilities 非法");
 	for (const key of OPERATION_CAPABILITY_KEYS) capabilities[key] = rawCapabilities[key] === true;
