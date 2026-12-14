@@ -22,7 +22,7 @@ jobs:
           bun-version: 1.4.2
       - run: go version
       - run: bun install --cwd pwa --frozen-lockfile
-      - run: bun install --cwd site/doc --frozen-lockfile
+      - run: if [ -d site/doc ]; then bun install --cwd site/doc --frozen-lockfile; fi
       - run: bash ./scripts/verify-go.sh
 
   web:
@@ -37,6 +37,6 @@ jobs:
         with:
           node-version: 24
       - run: bun install --cwd pwa --frozen-lockfile
-      - run: bun install --cwd workers/pairfob-origin --frozen-lockfile
-      - run: bun install --cwd site/doc --frozen-lockfile
+      - run: if [ -d workers/pairfob-origin ]; then bun install --cwd workers/pairfob-origin --frozen-lockfile; fi
+      - run: if [ -d site/doc ]; then bun install --cwd site/doc --frozen-lockfile; fi
       - run: bash ./scripts/verify-web.sh
