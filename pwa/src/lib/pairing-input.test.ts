@@ -114,3 +114,13 @@ describe("hand-entry locator gate", () => {
     expect(resolveHandPairing(1, "ABC", false)).toEqual({ ok: false, field: "code", error: "invalid_pair_code" });
   });
 });
+
+describe("ts.net serve origin pairing links", () => {
+  test("a pairing link on another ts.net https computer is accepted", async () => {
+    const { parsePairingURL } = await import("./pairing-input.ts");
+    const fragment = "v=2&d=d_0123456789abcdef0123&r=" + "a".repeat(32) + "&c=ABCD2345&fp=AAAAAAAAAAAAAAAAAAAAAA";
+    const parsed = parsePairingURL(`https://box.example.ts.net/pair#${fragment}`, "https://other.example.ts.net");
+    expect(parsed?.endpointOrigin).toBe("https://box.example.ts.net");
+    expect(parsePairingURL(`https://example.com/pair#${fragment}`, "https://other.example.ts.net")).toBeNull();
+  });
+});

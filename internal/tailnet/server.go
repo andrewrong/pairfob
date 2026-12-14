@@ -452,16 +452,42 @@ func allowedListenIP(ip net.IP) bool {
 	return ip != nil && (ip.IsLoopback() || tailnetIPv4.Contains(ip))
 }
 
-// ValidateOrigin keeps the advertised pairing URL on the exact tailnet socket.
+// ValidateOrigin keeps the advertised pairing URL consistent with the listener.
+// Direct mode: http Tailscale IPv4 on 18474 equal to the listen address.
+// Serve mode: loopback listener and an https .ts.net origin (tailscale serve).
 func ValidateOrigin(origin string, listener net.Listener) error {
 	u, err := url.Parse(origin)
+	if err == nil && u.Scheme == "https" {
+		return validateServeOrigin(u, listener)
+	}
 	if err != nil || u.Scheme != "http" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.Port() != "18474" || !tailnetIPv4.Contains(net.ParseIP(u.Hostname())) {
-		return errors.New("PAIRFOB_ORIGIN must be the direct Tailscale IPv4 address on port 18474")
+		return errors.New("PAIRFOB_ORIGIN must be the direct Tailscale IPv4 address on port 18474, or an https .ts.net address when listening on loopback")
 	}
 	if u.Host != listener.Addr().String() {
 		return errors.New("PAIRFOB_ORIGIN must match the listener address")
 	}
 	return nil
+}
+
+func validateServeOrigin(u *url.URL, listener net.Listener) error {
+	if !IsLoopbackAddr(listener.Addr()) {
+		return errors.New("PAIRFOB_ORIGIN may be https only when PAIRFOB_LISTEN_ADDR is a loopback address")
+	}
+	host := strings.ToLower(u.Hostname())
+	if u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || !strings.HasSuffix(host, ".ts.net") || len(host) == len(".ts.net") {
+		return errors.New("PAIRFOB_ORIGIN must be an https .ts.net origin without userinfo, path, query or fragment")
+	}
+	return nil
+}
+
+// IsLoopbackAddr reports whether addr is a loopback socket address.
+func IsLoopbackAddr(addr net.Addr) bool {
+	host, _, err := net.SplitHostPort(addr.String())
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func LocalURL(listener net.Listener) string {

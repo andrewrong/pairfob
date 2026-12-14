@@ -2,7 +2,7 @@ import { t } from "./i18n.ts";
 import { ProtocolError } from "./protocol/errors.ts";
 import type { MuxProtocol } from "./protocol/mux.ts";
 import { fetchWithTimeout, type FetchLike } from "./request-timeout.ts";
-import { isTailnetIPv4 } from "./tailnet-ip.ts";
+import { isTailnetIPv4, isTailscaleServeOrigin } from "./tailnet-ip.ts";
 
 export type { MuxProtocol };
 export type OriginConfig = { protocol: MuxProtocol; build: string; p2p: boolean; releaseCheck: boolean; telemetry: boolean };
@@ -86,7 +86,8 @@ export function clientWsURLForOrigin(origin: string, daemonId: string): string {
 		throw new ProtocolError("bad_relay", "电脑地址无效");
 	}
 	const directIP = isTailnetIPv4(site.hostname);
-	if (site.origin !== origin || site.protocol !== "http:" || !directIP || site.port !== "18474") {
+	const direct = site.protocol === "http:" && directIP && site.port === "18474";
+	if (site.origin !== origin || !(direct || isTailscaleServeOrigin(site))) {
 		throw new ProtocolError("bad_relay", "电脑不是 Tailscale 直连地址");
 	}
 	return clientWsURL(2, site, { daemonId });

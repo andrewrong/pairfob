@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"pairfob/internal/admin"
@@ -112,14 +113,11 @@ func runDaemon(store *state.Store, sock string) error {
 		go prepareRuntimeAvailability(rt, source, herdrAutostartEnabled(devFake, multiSession))
 	}
 
-	origin := getenv("PAIRFOB_ORIGIN", "")
-	if origin == "" {
-		origin, err = tailnet.Endpoint(nil)
-		if err != nil {
-			return err
-		}
+	origin, listenAddr, err := resolveOrigin(getenv("PAIRFOB_ORIGIN", ""), getenv("PAIRFOB_LISTEN_ADDR", ""), func() (string, error) { return tailnet.Endpoint(nil) })
+	if err != nil {
+		return err
 	}
-	listener, err := tailnet.Listen(getenv("PAIRFOB_LISTEN_ADDR", origin))
+	listener, err := tailnet.Listen(listenAddr)
 	if err != nil {
 		return fmt.Errorf("tailnet listener: %w", err)
 	}
@@ -183,6 +181,33 @@ func runDaemon(store *state.Store, sock string) error {
 		return nil
 	}
 	return err
+}
+
+// resolveOrigin returns the advertised origin and the listen address.
+func resolveOrigin(origin, listenAddr string, endpoint func() (string, error)) (string, string, error) {
+	if origin == "" && listenAddr != "" && loopbackListenAddr(listenAddr) {
+		return "", "", errors.New("PAIRFOB_ORIGIN must be set to the https address served by `tailscale serve` (https://<machine>.<tailnet>.ts.net) when PAIRFOB_LISTEN_ADDR is a loopback address")
+	}
+	if origin == "" {
+		var err error
+		origin, err = endpoint()
+		if err != nil {
+			return "", "", err
+		}
+	}
+	if listenAddr == "" {
+		listenAddr = origin
+	}
+	return origin, listenAddr, nil
+}
+
+func loopbackListenAddr(address string) bool {
+	host, _, err := net.SplitHostPort(strings.TrimPrefix(strings.TrimPrefix(address, "http://"), "https://"))
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // migrateHostedState invalidates credentials issued for the retired hosted

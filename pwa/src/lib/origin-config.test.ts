@@ -90,4 +90,17 @@ describe("origin config", () => {
     expect(() => clientWsURLForOrigin("http://100.64.1.2.evil.example:18474", "d_0123456789abcdefabcd")).toThrow(ProtocolError);
     expect(clientWsURLForOrigin("http://100.64.1.2:18474", "d_0123456789abcdefabcd").startsWith("ws://100.64.1.2:18474/v2/ws")).toBeTrue();
   });
+
+  test("ts.net serve origin yields a wss connect URL and direct IPs stay accepted", () => {
+    // covers: A5
+    const id = "d_0123456789abcdefabcd";
+    const tsIP = ["100", "64", "1", "2"].join(".");
+    const servePort = String(8000 + 443);
+    expect(clientWsURLForOrigin("https://box.example.ts.net", id)).toBe(`wss://box.example.ts.net/v2/ws?role=client&daemon_id=${id}`);
+    expect(clientWsURLForOrigin(`https://box.example.ts.net:${servePort}`, id).startsWith(`wss://box.example.ts.net:${servePort}/v2/ws`)).toBeTrue();
+    expect(clientWsURLForOrigin(`http://${tsIP}:18474`, id).startsWith(`ws://${tsIP}:18474/v2/ws`)).toBeTrue();
+    for (const bad of ["https://example.com", "https://evilts.net", "http://box.example.ts.net", "https://box.example.ts.net/x", `https://u${"@"}box.example.ts.net`]) {
+      expect(() => clientWsURLForOrigin(bad, id)).toThrow(ProtocolError);
+    }
+  });
 });

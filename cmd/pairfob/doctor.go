@@ -88,15 +88,12 @@ func gatherHealth(sock string) (health, error) {
 		h.HerdrOK = check.State == "ready"
 		h.HerdrNote = herdrInstallationNote(check)
 	}
-	endpoint, endpointErr := tailnet.Endpoint(nil)
-	if configured := getenv("PAIRFOB_ORIGIN", ""); endpointErr == nil && configured != "" && configured != endpoint {
-		endpointErr = fmt.Errorf("configured origin does not match this Tailscale address")
-	}
+	endpoint, endpointErr := doctorEndpoint(getenv("PAIRFOB_ORIGIN", ""), getenv("PAIRFOB_LISTEN_ADDR", ""))
 	if endpointErr == nil && h.Running {
-		u, _ := url.Parse(endpoint)
-		conn, dialErr := net.DialTimeout("tcp", u.Host, time.Second)
+		dialAddr := endpoint.dial
+		conn, dialErr := net.DialTimeout("tcp", dialAddr, time.Second)
 		if dialErr != nil {
-			endpointErr = fmt.Errorf("Pairfob is not listening on the Tailscale address: %w", dialErr)
+			endpointErr = fmt.Errorf("Pairfob is not listening on %s: %w", dialAddr, dialErr)
 		} else {
 			_ = conn.Close()
 		}
@@ -105,7 +102,7 @@ func gatherHealth(sock string) (health, error) {
 		h.TailnetNote = endpointErr.Error()
 	} else {
 		h.TailnetOK = true
-		h.Tailnet = originHost(endpoint)
+		h.Tailnet = originHost(endpoint.origin)
 	}
 	return h, nil
 }
@@ -186,4 +183,29 @@ func yesNo(ok bool, yes, no string) string {
 func originHost(origin string) string {
 	origin = strings.TrimPrefix(strings.TrimPrefix(origin, "https://"), "http://")
 	return strings.TrimRight(origin, "/")
+}
+
+type doctorTarget struct{ origin, dial string }
+
+// doctorEndpoint resolves the advertised origin and the socket to probe. In
+// serve mode (loopback listener, https origin) the listener is probed.
+func doctorEndpoint(configured, listenAddr string) (doctorTarget, error) {
+	if configured != "" && strings.HasPrefix(configured, "https://") {
+		if listenAddr == "" {
+			listenAddr = "127.0.0.1:18474"
+		}
+		return doctorTarget{origin: configured, dial: strings.TrimPrefix(listenAddr, "http://")}, nil
+	}
+	endpoint, err := tailnet.Endpoint(nil)
+	if err != nil {
+		return doctorTarget{}, err
+	}
+	if configured != "" && configured != endpoint {
+		return doctorTarget{}, fmt.Errorf("configured origin does not match this Tailscale address")
+	}
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return doctorTarget{}, err
+	}
+	return doctorTarget{origin: endpoint, dial: u.Host}, nil
 }

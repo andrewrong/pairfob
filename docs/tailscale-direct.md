@@ -25,6 +25,36 @@ Use `pairfob list` to see paired devices and their last successful session.
 `pairfob forget N` to revoke a device; check the list again because the
 numbers change after revocation.
 
+## Serve mode (HTTPS via `tailscale serve`)
+
+Serve mode gives the PWA an HTTPS origin (a secure context, required for
+microphone input). Pairfob listens only on loopback and Tailscale terminates
+TLS with a certificate it manages.
+
+1. In the Tailscale admin console enable MagicDNS and HTTPS Certificates.
+2. Publish the loopback port to the tailnet:
+
+   ```sh
+   tailscale serve --bg http://127.0.0.1:18474
+   ```
+
+3. Start Pairfob with both variables set:
+
+   ```sh
+   PAIRFOB_LISTEN_ADDR=127.0.0.1:18474
+   PAIRFOB_ORIGIN=https://<machine>.<tailnet>.ts.net
+   ```
+
+Constraints: a loopback listener refuses to start without `PAIRFOB_ORIGIN`;
+`PAIRFOB_ORIGIN` must be an `https://` `.ts.net` origin (optional port, no
+path, query or userinfo) and https is rejected for a non-loopback listener.
+Direct mode (`http://<Tailscale IPv4>:18474`, listening on that address) is
+unchanged.
+
+The phone's origin changes, so pair once again at the new
+`https://<machine>.<tailnet>.ts.net` address; browser storage from the old
+`http://` address is not shared.
+
 ## Service and local data
 
 `pairfob service install` creates a **user-level** launchd agent on macOS or

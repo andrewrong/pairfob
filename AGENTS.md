@@ -16,8 +16,8 @@ phone PWA --Tailscale HTTP/WS pairfob.v2--> pairfob daemon
 The direct gateway routes frames and does not parse `FWD`. Identity and keys
 live only on the daemon. Reads and writes require an `Established` session.
 Pairing uses a one-use ticket carried in the QR or complete pairing link;
-the short SPAKE code alone cannot attach. Bind only the computer's Tailscale
-IPv4 address. The `internal/mux` Hub is an in-process test stand-in.
+the short SPAKE code alone cannot attach. Direct mode binds only the computer's
+Tailscale IPv4 address; serve mode binds loopback (see Invariants). The `internal/mux` Hub is an in-process test stand-in.
 
 ## File size (hard limit)
 
@@ -98,7 +98,12 @@ package can express that duty.
   is in `proto/envelope-v2.md`. Do not implement a `/v1/ws` origin again.
 - Public paths are default-deny. Do not trust a client-claimed `device_id`, and
   do not expose the Herdr HTTP/Unix socket to the gateway. Keep the advertised
-  origin and bound listener on the same Tailscale IPv4 address and port.
+  origin and bound listener on the same Tailscale IPv4 address and port in
+  direct mode. Serve mode: `PAIRFOB_LISTEN_ADDR=127.0.0.1:18474` plus
+  `PAIRFOB_ORIGIN=https://<machine>.<tailnet>.ts.net[:port]` (`tailscale serve`
+  terminates HTTPS). A loopback listener requires `PAIRFOB_ORIGIN`; https is
+  only valid for a `.ts.net` host on a loopback listener; the WebSocket Origin
+  must equal the configured origin.
 - Mutations carry a fresh `operation_id` and are not retried automatically;
   `unknown_outcome` only refreshes, never replays.
 - The `GetConfig.capabilities` keys are the authority for showing and
