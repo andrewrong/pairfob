@@ -82,6 +82,7 @@ func TestRPCSchemaListsExactSurface(t *testing.T) {
 		"CreateWorktree", "OpenWorktree", "ResizePane", "SwapPane", "ZoomPane",
 		"TerminalOpen", "TerminalInput", "TerminalResize", "TerminalScroll", "TerminalClose",
 		"TransportOffer", "TransportCommit", "TransportRestart",
+		"TranscribeAudio",
 	}
 	if got := schema.Defs["request"].Properties["op"].Enum; !slices.Equal(got, wantOps) {
 		t.Fatalf("RPC op surface\n got: %q\nwant: %q", got, wantOps)
@@ -95,6 +96,7 @@ func TestRPCSchemaListsExactSurface(t *testing.T) {
 		"sas_required", "fp_mismatch", "forbidden", "invalid_argument", "unsupported",
 		"agent_not_found", "worktree_not_found", "transcript_unavailable", "unknown_outcome",
 		"partial_failure", "conflict",
+		"transcribe_unavailable", "transcribe_busy", "transcribe_failed",
 	}
 	if got := schema.Defs["response"].Properties["error"].Properties["code"].Enum; !slices.Equal(got, wantErrors) {
 		t.Fatalf("RPC error surface\n got: %q\nwant: %q", got, wantErrors)
@@ -245,6 +247,8 @@ func TestRPCSchemaListsExactSurface(t *testing.T) {
 
 	requireExactObjectFields(t, paramsByOp, "AgentInspect", []string{"pane_id", "session"}, []string{"pane_id"})
 	requireExactObjectFields(t, schema.Defs, "agentInspectResult", []string{"status", "manifest_source", "manifest_version", "matched_rule", "fallback_reason", "skipped_reason", "warning", "screen_detection_skipped", "rules"}, []string{"status", "screen_detection_skipped", "rules"})
+	requireExactObject(t, paramsByOp, "TranscribeAudio", []string{"upload_id"})
+	requireExactObject(t, schema.Defs, "transcribeAudioResult", []string{"text"})
 	quotaParams := paramsByOp["AgentQuota"]
 	if len(quotaParams.Properties) != 0 || quotaParams.AdditionalProperties == nil || *quotaParams.AdditionalProperties {
 		t.Error("AgentQuota must reject all parameters")
@@ -257,7 +261,7 @@ func TestRPCSchemaListsExactSurface(t *testing.T) {
 		"create_conversation", "create_tab", "split_pane", "prompt_agent", "history",
 		"list_worktrees", "create_worktree", "open_worktree", "resize_pane", "swap_pane", "zoom_pane",
 	}
-	requireExactObjectFields(t, schema.Defs, "capabilities", append(slices.Clone(capabilities), "agent_inspect", "rename_file", "delete_file", "upload_file", "upload_file_v2", "agent_trace_sessions"), capabilities)
+	requireExactObjectFields(t, schema.Defs, "capabilities", append(slices.Clone(capabilities), "agent_inspect", "rename_file", "delete_file", "upload_file", "upload_file_v2", "agent_trace_sessions", "transcribe_audio"), capabilities)
 
 	// Stage-2 V2 upload surface: the dedicated state def reports the V2 chunk
 	// bound, and the V2 write carries the larger base64 payload bound. The

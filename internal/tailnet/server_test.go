@@ -424,3 +424,27 @@ func TestGatewayServeModeWebSocketOrigin(t *testing.T) {
 		}
 	}
 }
+
+// covers: A6
+func TestGatewayPermissionsPolicyMicrophone(t *testing.T) {
+	listener, err := Listen("127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	origin := "http://" + listener.Addr().String()
+	gateway := New(listener, origin)
+	go func() { _ = gateway.Serve() }()
+	t.Cleanup(gateway.Close)
+
+	response, err := http.Get(origin + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	policy := response.Header.Get("Permissions-Policy")
+	for _, want := range []string{"microphone=(self)", "camera=(self)", "geolocation=()"} {
+		if !strings.Contains(policy, want) {
+			t.Fatalf("Permissions-Policy = %q, want it to contain %q", policy, want)
+		}
+	}
+}
