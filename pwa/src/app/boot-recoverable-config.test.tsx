@@ -78,6 +78,30 @@ async function flushMicrotasks(): Promise<void> {
   for (let i = 0; i < 30; i += 1) await Promise.resolve();
 }
 
+const macrotask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/** Flush microtasks and one macrotask, inside act so React state commits. */
+async function flushRound(): Promise<void> {
+  await act(async () => {
+    await flushMicrotasks();
+    await macrotask();
+  });
+}
+
+/** Flush until `condition` holds; fail after `timeoutMs` so a hang is loud. */
+async function waitUntil(condition: () => boolean, what: string, timeoutMs = 2000): Promise<void> {
+  const deadline = performance.now() + timeoutMs;
+  while (!condition()) {
+    if (performance.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await flushRound();
+  }
+}
+
+/** Extra flush rounds to show something did NOT happen after the positive wait. */
+async function settle(rounds = 10): Promise<void> {
+  for (let i = 0; i < rounds; i += 1) await flushRound();
+}
+
 /**
  * Minimal in-memory IndexedDB so the real boot continuation (`reloadComputers`
  * → `loadCatalog`) runs to a settled empty catalog instead of rejecting here.
@@ -165,11 +189,10 @@ async function bootFailedOnRecoverable(statusOrError: unknown): Promise<void> {
   await act(async () => {
     if (statusOrError instanceof Response) fetchLog.resolveNext(statusOrError);
     else fetchLog.rejectNext(statusOrError);
-    await flushMicrotasks();
   });
+  await waitUntil(() => visibleNotice()?.tone === "error", "boot error notice");
   expect(fetchLog.count).toBe(1);
   expect(phase()).toBe("connect");
-  expect(visibleNotice()?.tone).toBe("error");
 }
 
 function dispatchRecoveryEvents(): void {
@@ -213,23 +236,23 @@ describe("cold-start origin config recovery", () => {
 
     await act(async () => {
       fetchLog.rejectNext(new TypeError("Failed to fetch"));
-      await flushMicrotasks();
     });
+    await waitUntil(() => visibleNotice()?.tone === "error", "boot error notice");
     expect(fetchLog.count).toBe(1);
     expect(phase()).toBe("connect");
-    expect(visibleNotice()?.tone).toBe("error");
 
     // A later online event must resume the same boot: a second config read.
     await act(async () => {
       window.dispatchEvent(new happy.Event("online"));
-      await flushMicrotasks();
     });
+    await waitUntil(() => fetchLog.count >= 2, "second config read");
     expect(fetchLog.count).toBe(2);
 
     await act(async () => {
       fetchLog.resolveNext(validConfigResponse());
-      await flushMicrotasks();
     });
+    await waitUntil(() => visibleNotice() === null, "error notice cleared");
+    await settle();
     // Recovery finished inside the same mount: catalog settled, back on
     // connect with no error and no new start required.
     expect(fetchLog.count).toBe(2);
@@ -243,8 +266,9 @@ describe("cold-start origin config recovery", () => {
 
     await act(async () => {
       dispatchRecoveryEvents();
-      await flushMicrotasks();
     });
+    await waitUntil(() => fetchLog.count >= 2, "resumed config read");
+    await settle();
     // The same-round online/visible/pageshow events resume boot exactly once.
     expect(fetchLog.count).toBe(2);
     expect(fetchLog.inFlight).toBe(1);
@@ -252,14 +276,15 @@ describe("cold-start origin config recovery", () => {
     // While the resumed config read is in flight another event starts nothing.
     await act(async () => {
       window.dispatchEvent(new happy.Event("online"));
-      await flushMicrotasks();
     });
+    await settle();
     expect(fetchLog.count).toBe(2);
 
     await act(async () => {
       fetchLog.resolveNext(validConfigResponse());
-      await flushMicrotasks();
     });
+    await waitUntil(() => visibleNotice() === null, "error notice cleared");
+    await settle();
     expect(fetchLog.count).toBe(2);
     expect(phase()).toBe("connect");
     expect(visibleNotice()).toBeNull();
@@ -270,16 +295,15 @@ describe("cold-start origin config recovery", () => {
     await act(async () => {
       // Origin answered, but with an unsupported protocol version.
       fetchLog.resolveNext(Response.json({ protocol: 1, build: "legacy" }));
-      await flushMicrotasks();
     });
+    await waitUntil(() => visibleNotice()?.tone === "error", "invalid config notice");
     expect(fetchLog.count).toBe(1);
     expect(phase()).toBe("connect");
-    expect(visibleNotice()?.tone).toBe("error");
 
     await act(async () => {
       dispatchRecoveryEvents();
-      await flushMicrotasks();
     });
+    await settle();
     expect(fetchLog.count).toBe(1);
     expect(phase()).toBe("connect");
     expect(visibleNotice()?.tone).toBe("error");
@@ -297,14 +321,16 @@ describe("cold-start origin config recovery", () => {
     Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
     await act(async () => {
       window.dispatchEvent(new happy.Event("online"));
-      await flushMicrotasks();
     });
+    await waitUntil(() => fetchLog.count >= 1, "config read after online");
+    await settle();
     expect(fetchLog.count).toBe(1);
 
     await act(async () => {
       fetchLog.resolveNext(validConfigResponse());
-      await flushMicrotasks();
     });
+    await waitUntil(() => visibleNotice() === null, "offline notice cleared");
+    await settle();
     expect(fetchLog.count).toBe(1);
     expect(phase()).toBe("connect");
     expect(visibleNotice()).toBeNull();
@@ -325,8 +351,8 @@ describe("cold-start origin config recovery", () => {
     // The first lifetime's config read fails after the replacement started.
     await act(async () => {
       fetchLog.rejectNext(new TypeError("Failed to fetch"));
-      await flushMicrotasks();
     });
+    await settle();
     // Discarded: no error paint, no phase change, the replacement keeps boot.
     expect(fetchLog.count).toBe(2);
     expect(phase()).toBe("boot");
@@ -335,8 +361,9 @@ describe("cold-start origin config recovery", () => {
 
     await act(async () => {
       fetchLog.resolveNext(validConfigResponse());
-      await flushMicrotasks();
     });
+    await waitUntil(() => phase() === "connect", "connect phase");
+    await settle();
     expect(fetchLog.count).toBe(2);
     expect(phase()).toBe("connect");
     expect(visibleNotice()).toBeNull();
@@ -346,8 +373,8 @@ describe("cold-start origin config recovery", () => {
     await act(async () => { startApplication(); });
     await act(async () => {
       fetchLog.resolveNext(new Response("", { status: 503 }));
-      await flushMicrotasks();
     });
+    await waitUntil(() => visibleNotice()?.tone === "error", "boot error notice");
     expect(fetchLog.count).toBe(1);
     expect(phase()).toBe("connect");
 
@@ -361,8 +388,8 @@ describe("cold-start origin config recovery", () => {
 
     await act(async () => {
       dispatchRecoveryEvents();
-      await flushMicrotasks();
     });
+    await settle();
     // The pairing phase is a newer intent: recovery must not re-boot over it.
     expect(fetchLog.count).toBe(1);
     expect(phase()).toBe("pairing");
