@@ -10,8 +10,6 @@
 keep running on the computer. Pairfob lets a paired phone read their live panes
 and send keys back over Tailscale.
 
-![Pairfob on a phone: the session list, a live session, and a diff review](site/img/readme/en.webp)
-
 ## Quick start from this checkout
 
 The published installer still serves the older relay version. To use the
@@ -122,7 +120,6 @@ terminal emulator of its own. Protocol specs live in [`proto/`](proto/), includi
 | `internal/` | pairing, sessions, RPC, Herdr adapter, protocol primitives |
 | `pwa/` | the phone app (React + TypeScript, built with bun) |
 | `internal/tailnet` | daemon-hosted PWA and direct WebSocket gateway on the Tailscale IPv4 address |
-| `site/` | homepage and [documentation](https://pairfob.com/doc/) sources |
 | `proto/` | frozen envelope, RPC schema and test vectors |
 | `plugin/herdr` | Herdr plugin entrypoints |
 
@@ -130,11 +127,10 @@ terminal emulator of its own. Protocol specs live in [`proto/`](proto/), includi
 
 ```sh
 (cd pwa && bun install --frozen-lockfile)
-./scripts/verify.sh     # full gate: Go, PWA, Worker, site tests and builds
+./scripts/verify.sh     # full gate: Go and PWA tests and builds
 ```
 
-`scripts/dev-up.sh` is a local Worker origin test harness for protocol work;
-the direct host build is shown above. Real-phone testing, verification scope,
+Verification scope,
 protocol invariants and releases:
 [`docs/develop.md`](docs/develop.md).
 

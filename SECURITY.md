@@ -11,8 +11,6 @@ Do not open a public issue for a security report.
 `OPERATOR_TOKEN` and `IP_HASH_PEPPER` for pairfob.com live in the Cloudflare
 dashboard, not this repository. Local files that stay gitignored:
 
-- `workers/pairfob-origin/.dev.vars`
-- `workers/pairfob-origin/.prod-operator-token`
 - `.dev/` (pairing state, reconnect tokens, local TLS keys)
 - `log/`
 

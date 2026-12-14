@@ -1,5 +1,5 @@
 // Package mux is the in-process frame relay used by daemon tests.
-// The product origin is workers/pairfob-origin. This Hub never parses FWD payloads.
+// This Hub never parses FWD payloads.
 package mux
 
 import (

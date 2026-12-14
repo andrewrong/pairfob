@@ -122,7 +122,7 @@ describe("ship-guard release directory", () => {
   });
 });
 
-describe("release and pack call the guard", () => {
+describe("release calls the guard", () => {
   test("release.sh refuses a dirty tree before it compiles", () => {
     const release = readFileSync(new URL("./release.sh", import.meta.url), "utf8");
     expect(release).toContain('ship-guard.sh');
@@ -131,11 +131,5 @@ describe("release and pack call the guard", () => {
     expect(release).toContain("pairfob_require_release_dir");
     expect(release).toContain("describe --tags --exact-match");
     expect(release).toContain("requires semver");
-  });
-
-  test("pack with PAIRFOB_PACK_DL=1 requires a complete release directory", () => {
-    const pack = readFileSync(new URL("./pack-origin-assets.sh", import.meta.url), "utf8");
-    expect(pack).toContain("pairfob_require_release_dir");
-    expect(pack).not.toMatch(/PAIRFOB_PACK_DL:-\}" == "1" && -d/);
   });
 });

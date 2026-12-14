@@ -3,13 +3,10 @@ node_modules/
 .pnpm-store
 
 
-# build / pack (rebuild with bun / scripts/pack-origin-assets.sh / release.sh)
+# build / pack (rebuild with bun / release.sh)
 pwa/dist
 internal/tailnet/ui/generated/*
 !internal/tailnet/ui/generated/.keep
-workers/pairfob-origin/public-dist
-site/doc/.vitepress/dist
-site/doc/.vitepress/cache
 /dist
 
 # compiled binaries left in the tree

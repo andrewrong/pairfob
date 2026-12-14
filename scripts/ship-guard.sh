@@ -1,5 +1,5 @@
 # Guards for pairfob artifacts that may land on pairfob.com/dl.
-# Sourced by release.sh and pack-origin-assets.sh.
+# Sourced by release.sh.
 # PAIRFOB_ALLOW_DIRTY=1 is for local fixtures only — never for pairfob.com.
 
 pairfob_require_clean_tree() {

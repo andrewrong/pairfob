@@ -72,7 +72,6 @@ For code navigation or cross-module changes, start with `docs/code-map.md`.
 | --- | --- |
 | `cmd/pairfob` | direct listener, pairing CLI, local Herdr |
 | `internal/tailnet` | daemon-hosted PWA and direct frame gateway |
-| `workers/pairfob-origin` | retained hosted-origin code and compatibility tests; not the active product path |
 | `cmd/genvectors` | generate `proto/pairfob-vectors.json` from the Go crypto |
 | `internal/mux` | frame routing; does not touch FWD plaintext |
 | `internal/daemon` | pairing, session, RPC, push, operation ledger |
@@ -81,10 +80,9 @@ For code navigation or cross-module changes, start with `docs/code-map.md`.
 | `pwa/src/lib/protocol` | browser protocol |
 | `pwa/src/lib` | UI pure functions and DOM helpers; `main.ts` only orchestrates |
 | `proto/` | frozen envelope, RPC schema, vectors, PGP words |
-| `scripts/verify.sh` | full gate: runs `verify-go.sh` (format, vet, Go tests including race, script tests) then `verify-web.sh` (PWA, Worker origin tests, typecheck, production build); CI runs the two as parallel jobs |
+| `scripts/verify.sh` | full gate: runs `verify-go.sh` (format, vet, Go tests including race, script tests) then `verify-web.sh` (PWA tests, typecheck, production build); CI runs the two as parallel jobs |
 | `scripts/install.sh` | one-line install of pairfob (checksum and user-level service) |
 | `scripts/release.sh` | cross-compile SemVer `dist/dl/pairfob-{os}-{arch}` + SHA256SUMS (`git tag vX.Y.Z`) |
-| `scripts/site-shots.ts` | render the homepage product stills `site/img/home/{en,zh}` from the `pwa/qa` fixtures; rerun after PWA screen changes |
 
 Put new code in an existing module. Add `internal/<name>` only when no current
 package can express that duty.
@@ -163,9 +161,8 @@ repository gate after every local edit or merely because a task is ending.
 | Documentation or copy-only edit | Check the diff, links and affected rendering as relevant; no unrelated code suites. |
 | Local implementation iteration | Run affected module tests and relevant type/format checks. For shared code, include its affected consumers. |
 | UI behavior or layout change | Add focused browser checks for the changed interaction or viewport; fixtures, live transport and physical-device acceptance are distinct. |
-| PWA UI-only production release | Run `PAIRFOB_PACK_DL=1 ./scripts/verify.sh --pwa-only <verified-release-commit>` against a trustworthy baseline in the current checkout. |
 | Backend, protocol, cross-module contract or release-tooling delivery | Run the full `./scripts/verify.sh` once on the final candidate before handoff/merge/release. Use focused checks during iteration. |
-| Production release outside the guarded PWA-only scope, or without a trustworthy baseline | Run the full gate on the final release candidate. |
+| Production release | Run the full gate on the final release candidate. |
 
 For ordinary non-release changes, submitting a commit or PR does not itself
 require unrelated full-repository tests. Finish the checks appropriate to the
