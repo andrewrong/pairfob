@@ -182,7 +182,7 @@ func (g *Gateway) securityHeaders(w http.ResponseWriter) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("X-Frame-Options", "DENY")
-	w.Header().Set("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")
+	w.Header().Set("Permissions-Policy", "camera=(self), microphone=(self), geolocation=()")
 }
 
 func (g *Gateway) serveWS(w http.ResponseWriter, r *http.Request) {

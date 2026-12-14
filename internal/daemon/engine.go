@@ -187,6 +187,10 @@ type Engine struct {
 	runtimeMonitorTouches map[string]time.Time
 	runtimeMonitorWake    chan struct{}
 
+	// transcribeSleep waits between TranscribeAudio retries; nil means
+	// time.Sleep. Tests inject a recorder instead of waiting.
+	transcribeSleep func(time.Duration)
+
 	AutoAdmit  bool // explicit development/test injection
 	DirectMux  bool // Tailscale gateway owns v2 control-plane routing.
 	Banner     io.Writer

@@ -52,6 +52,7 @@ func (e *Engine) rpcGetConfig(s *sess, id string, params json.RawMessage) {
 		"upload_file":          describeErr == nil && descriptor.Supports(runtime.FeatureSnapshot),
 		"upload_file_v2":       describeErr == nil && descriptor.Supports(runtime.FeatureSnapshot),
 		"agent_trace_sessions": true,
+		"transcribe_audio":     transcribeEndpoint() != "",
 	}
 	agentKinds := make([]string, 0, len(descriptor.AgentKinds))
 	for _, kind := range descriptor.AgentKinds {

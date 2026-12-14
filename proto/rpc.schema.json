@@ -166,7 +166,8 @@
         "delete_file": { "type": "boolean" },
         "upload_file": { "type": "boolean" },
         "upload_file_v2": { "type": "boolean" },
-        "agent_trace_sessions": { "type": "boolean" }
+        "agent_trace_sessions": { "type": "boolean" },
+        "transcribe_audio": { "type": "boolean" }
       },
       "additionalProperties": false
     },
@@ -513,6 +514,14 @@
       "properties": {
         "handle": { "$ref": "#/$defs/mediaHandle" },
         "closed": { "const": true }
+      },
+      "additionalProperties": false
+    },
+    "transcribeAudioResult": {
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+        "text": { "type": "string" }
       },
       "additionalProperties": false
     },
@@ -955,7 +964,8 @@
             "TerminalClose",
             "TransportOffer",
             "TransportCommit",
-            "TransportRestart"
+            "TransportRestart",
+            "TranscribeAudio"
           ]
         },
         "params": { "type": "object" }
@@ -2074,6 +2084,21 @@
           }
         },
         {
+          "if": { "properties": { "op": { "const": "TranscribeAudio" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "required": ["upload_id"],
+                "properties": {
+                  "upload_id": { "$ref": "#/$defs/uploadId" }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
           "if": { "properties": { "op": { "const": "TransportRestart" } } },
           "then": {
             "properties": {
@@ -2156,7 +2181,10 @@
                 "transcript_unavailable",
                 "unknown_outcome",
                 "partial_failure",
-                "conflict"
+                "conflict",
+                "transcribe_unavailable",
+                "transcribe_busy",
+                "transcribe_failed"
               ]
             },
             "message": { "type": "string", "maxLength": 4096 }

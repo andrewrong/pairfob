@@ -90,6 +90,12 @@ var safeMimeExt = map[string]string{
 	"image/webp":               ".webp",
 	"image/svg+xml":            ".svg",
 	"application/octet-stream": ".bin",
+	"audio/mp4":                ".m4a",
+	"audio/x-m4a":              ".m4a",
+	"audio/webm":               ".webm",
+	"audio/ogg":                ".ogg",
+	"audio/mpeg":               ".mp3",
+	"audio/wav":                ".wav",
 }
 
 // AttachmentFilename returns the controlled data basename for a MIME type.
