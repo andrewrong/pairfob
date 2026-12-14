@@ -14,7 +14,7 @@
 ## 从当前源码开始
 
 官网安装脚本目前仍提供旧中继版本。要使用 `main` 分支的 Tailscale 直连版，
-现在请从源码构建。需要 macOS 或 Linux、Go 1.26、bun、Herdr 0.7+，
+现在请从源码构建。需要 macOS 或 Linux、Go 1.27、bun、Herdr 0.7+，
 电脑和手机都已连接 Tailscale；手机还需获准访问电脑 Tailscale IP 的 TCP 18474 端口。
 
 ```sh
@@ -72,7 +72,7 @@ go build -o "$HOME/.local/bin/pairfob" ./cmd/pairfob
 | Herdr 插件 | Herdr 0.8.2 及以上 |
 | 在手机上关闭工作区 | Herdr 0.9.0 及以上 |
 | 手机 / 平板 | 较新的移动浏览器，并与电脑加入同一个 tailnet |
-| 当前源码构建工具 | Go 1.26 和 bun |
+| 当前源码构建工具 | Go 1.27 和 bun |
 
 ## 电脑上的命令
 
