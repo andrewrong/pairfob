@@ -164,6 +164,12 @@ repository gate after every local edit or merely because a task is ending.
 | Backend, protocol, cross-module contract or release-tooling delivery | Run the full `./scripts/verify.sh` once on the final candidate before handoff/merge/release. Use focused checks during iteration. |
 | Production release | Run the full gate on the final release candidate. |
 
+The project does not keep tests, benchmarks or scripts that create CPU, memory
+or disk pressure or long high-concurrency load on the local machine. When
+investigating an intermittent failure, never create load yourself to reproduce
+it (no `yes` processes, spin loops, or many concurrent processes); look for
+leaked state, order dependence or a missing wait condition instead.
+
 For ordinary non-release changes, submitting a commit or PR does not itself
 require unrelated full-repository tests. Finish the checks appropriate to the
 actual change. Escalate when dependencies or failures show broader impact; if
