@@ -74,6 +74,9 @@ func runDaemon(store *state.Store, sock string) error {
 	if err := validateTraceRoots(); err != nil {
 		return err
 	}
+	if err := prepareUploadDir(); err != nil {
+		return err
+	}
 	process, err := newProcessInfo(store.Dir)
 	if err != nil {
 		return fmt.Errorf("running executable: %w", err)
@@ -146,6 +149,9 @@ func runDaemon(store *state.Store, sock string) error {
 	target := eng.ConfigureRuntime(runtimeConfig)
 	gateway.Attach(eng)
 	go eng.MonitorPush(nil, 2*time.Second)
+	sweepStop := make(chan struct{})
+	defer close(sweepStop)
+	go eng.RunUploadSweeps(sweepStop)
 	go func() {
 		if serveErr := gateway.Serve(); serveErr != nil && !errors.Is(serveErr, net.ErrClosed) {
 			log.Printf("tailnet gateway: %v", serveErr)
