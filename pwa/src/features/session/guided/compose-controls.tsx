@@ -6,21 +6,13 @@ import { useConnection, useRuntime } from "../../connection/hooks";
 import { canInterruptAgent } from "../../connection/runtime-status";
 import { useDashboard } from "../../dashboard/hooks";
 import { agentFromDashboardSnapshot } from "../agents";
-import {
-  acceptPastedFiles,
-  dropBlockedAttachments,
-  markAttachmentsSent,
-  retryBlockedAttachments,
-  sendAttachmentsState,
-  subscribeSendAttachments,
-  type SendAttachmentsState,
-} from "../attachments/attachments-send";
 import { preventComposeBlurUnlessIME } from "../compose-focus";
 import { draftLineCount } from "../compose-size";
 import { useSoftKeyboardOpen } from "../keypad/soft-keyboard";
 import {
   cancelSendWait,
-  connectSendAttachments,
+  NO_SEND_ATTACHMENTS,
+  type SendAttachmentsState,
   dismissSendIssue,
   retrySendIssue,
   sendGateSnapshot,
@@ -60,19 +52,6 @@ export function usePaneWorking(paneId: string): boolean {
   return canInterruptAgent(agent?.status ?? "");
 }
 
-const attachmentsPort = {
-  state: sendAttachmentsState,
-  subscribe: subscribeSendAttachments,
-  markSent: markAttachmentsSent,
-  retryBlocked: retryBlockedAttachments,
-  dropBlocked: dropBlockedAttachments,
-  acceptPaste: acceptPastedFiles,
-};
-
-export function useSendAttachments(): SendAttachmentsState {
-  return useSyncExternalStore(subscribeSendAttachments, sendAttachmentsState, sendAttachmentsState);
-}
-
 export function useSendGate(): SendGateSnapshot {
   return useSyncExternalStore(subscribeSendGate, sendGateSnapshot, sendGateSnapshot);
 }
@@ -81,11 +60,8 @@ export function useSendGate(): SendGateSnapshot {
 export function useSendKind({ paneId, hasText, live, submitting }: {
   paneId: string; hasText: boolean; live: boolean; submitting: boolean;
 }): { kind: SendKind; attachments: SendAttachmentsState; gate: SendGateSnapshot; working: boolean } {
-  const attachments = useSendAttachments();
+  const attachments = NO_SEND_ATTACHMENTS;
   const gate = useSendGate();
-  // Every compose surface mounts this hook, so the send path has the
-  // attachments contract before its first submit (see send-gate).
-  useLayoutEffect(() => { connectSendAttachments(attachmentsPort); }, []);
   const stop = useSyncExternalStore(subscribeStop, stopSnapshot, stopSnapshot);
   const working = usePaneWorking(paneId);
   const kind = sendKind({

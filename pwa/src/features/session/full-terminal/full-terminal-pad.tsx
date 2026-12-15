@@ -12,7 +12,6 @@ import {
   requestFullTerminalPadEnter,
   insertFullTerminalQuickCommand,
   insertFullTerminalSlashCommand,
-  sendFullTerminalAttachments,
   setFullTerminalInputMode,
 } from "./full-terminal-compose";
 import {
@@ -37,7 +36,6 @@ import { dismissSoftKeyboard, useSoftKeyboardOpen } from "../keypad/soft-keyboar
 import { FullTerminalCompose } from "./full-terminal-compose-field";
 import { AttachButton } from "../attachments/attach-button";
 import { AttachmentTray } from "../attachments/attachment-tray";
-import { useSendAttachments } from "../guided/compose-controls";
 import { Button } from "../../../shared/ui/primitives";
 import { PadChromeButton } from "../compose-focus";
 import { SessionSlashPad } from "../guided/session-slash-pad";
@@ -183,7 +181,6 @@ export function FullTerminalPad({ options }: FullTerminalPadProps) {
   const compose = useCompose();
   const live = compose.composeLive;
   const keyboardOpen = useSoftKeyboardOpen();
-  const attachments = useSendAttachments();
   const desk = options.desk;
 
   useLayoutEffect(() => {
@@ -205,10 +202,6 @@ export function FullTerminalPad({ options }: FullTerminalPadProps) {
     <FullTerminalPadControls optionsRef={optionsRef} padRef={padRef} />
     {live && <div className="full-terminal-live-actions">
       <AttachButton labeled />
-      {attachments.total > 0 && <Button className="full-terminal-live-send"
-        onClick={() => sendFullTerminalAttachments(optionsRef.current.sendCompose, () => undefined)}>
-        {t("compose2.sendAttachments")}
-      </Button>}
     </div>}
     {!live && <FullTerminalCompose send={(text, enter) => optionsRef.current.sendCompose(text, enter)} />}
   </div>;

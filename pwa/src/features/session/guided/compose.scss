@@ -149,21 +149,8 @@
 
 .send-kind-force:active:not(:disabled) { background: #b8322a; }
 
-/* Full-terminal live input: attachments go out through 组字, one tap away. */
+/* Full-terminal live input: the attach button row. */
 .full-terminal-live-actions { gap: var(--space-2); }
-
-.full-terminal-live-send {
-  flex: 0 0 auto;
-  min-height: 46px;
-  padding: 0 16px;
-  border-radius: 13px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: var(--text-lead);
-  font-weight: 660;
-}
-
-.full-terminal-live-send:active { background: var(--accent-deep); }
 
 /* --- Blocked attachments: a small popover above the send button ---------------------- */
 

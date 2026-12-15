@@ -17,6 +17,19 @@ import { openPaneId } from "../session-store";
 /** The part of the attachments send state the gate reads (see attachments-send). */
 export type GateAttachments = Readonly<{ readyPaths: readonly string[]; pending: number; blocked: number }>;
 
+/** What the send button shows about attachments. Images go straight into the draft now, so this stays empty. */
+export type SendAttachmentsState = GateAttachments & Readonly<{
+  pendingPercent: number;
+  blockedNames: readonly string[];
+  waitingSession: boolean;
+  total: number;
+}>;
+
+export const NO_SEND_ATTACHMENTS: SendAttachmentsState = Object.freeze({
+  readyPaths: Object.freeze([]), pending: 0, pendingPercent: 100, blocked: 0,
+  blockedNames: Object.freeze([]), waitingSession: false, total: 0,
+});
+
 export type SendAttachmentsPort = {
   state: () => GateAttachments;
   subscribe: (listener: () => void) => () => void;
@@ -28,7 +41,7 @@ export type SendAttachmentsPort = {
 
 const NO_ATTACHMENTS: GateAttachments = { readyPaths: [], pending: 0, blocked: 0 };
 
-let port: SendAttachmentsPort = {
+const NO_PORT: SendAttachmentsPort = {
   state: () => NO_ATTACHMENTS,
   subscribe: () => () => undefined,
   markSent: () => undefined,
@@ -37,8 +50,15 @@ let port: SendAttachmentsPort = {
   acceptPaste: () => false,
 };
 
+let port: SendAttachmentsPort = NO_PORT;
+
 export function connectSendAttachments(next: SendAttachmentsPort): void {
   port = next;
+}
+
+/** Back to the empty port (tests that connected their own). */
+export function disconnectSendAttachments(): void {
+  port = NO_PORT;
 }
 
 /** After the message carrying the ready paths reached the terminal. */

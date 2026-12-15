@@ -176,7 +176,7 @@ function assertPaneRoot(expectedPane: string): void {
 }
 
 test("every QA scene id + untitled built", () => {
-  expect(scenes.length).toBe(70);
+  expect(scenes.length).toBe(68);
   const seen = new Set<string>();
   for (const scene of scenes) {
     expect(seen.has(scene.name)).toBeFalse();
@@ -240,7 +240,7 @@ test("every scene renders through the App or its terminal shell fixture", async 
   }
   expect(failures).toEqual([]);
   expect(shellRendered).toEqual(["terminal-loading", "terminal-error"]);
-  expect(appRendered).toHaveLength(68);
+  expect(appRendered).toHaveLength(66);
   expect(appRendered.length + shellRendered.length).toBe(scenes.length);
 }, 180_000);
 
@@ -321,39 +321,10 @@ test("guided IME scene keeps the focused, selected compose field after its paint
   }
 });
 
-test("attachment QA scenes seed the tray in every state", async () => {
-  const session = await prepareScene("guided-attachments");
-  try {
-    const chips = [...document.querySelectorAll(".attach-tray .attach-chip")];
-    expect(chips.map((chip) => [...chip.classList].find((name) => name.startsWith("is-"))))
-      .toEqual(["is-ready", "is-ready", "is-uploading", "is-failed", "is-paused"]);
-    expect(document.querySelector(".attach-chip-tag")).not.toBeNull();
-    expect(document.querySelector(".attach-lead")).not.toBeNull();
-  } finally {
-    await teardownScene(session, false);
-  }
-  const relay = await prepareScene("guided-attachments-relay");
-  try {
-    const chips = [...document.querySelectorAll(".attach-tray .attach-chip")];
-    expect(chips).toHaveLength(2);
-    expect(chips.every((chip) => chip.classList.contains("is-waiting"))).toBeTrue();
-    expect(document.querySelector(".attach-lead")).not.toBeNull();
-  } finally {
-    await teardownScene(relay, false);
-  }
-  // The next scene starts with an empty tray.
-  const plain = await prepareScene("guided");
-  try {
-    expect(document.querySelector(".attach-tray")).toBeNull();
-  } finally {
-    await teardownScene(plain, false);
-  }
-});
-
 test("scene names and descriptions are documented for the window.qa surface", () => {
   const names = scenes.map((scene) => scene.name);
   expect(names).toContain("terminal-loading");
   expect(names).toContain("terminal-error");
-  expect(names.length).toBe(70);
+  expect(names.length).toBe(68);
   for (const scene of scenes) expect(scene.description).toBeTruthy();
 });

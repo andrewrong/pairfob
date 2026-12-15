@@ -424,7 +424,7 @@ test("unreadable Pi transcript keeps a terminal exit after one successful send a
 });
 
 test("ready attachments ride with the prompt and leave the tray only once it went", async () => {
-  const { connectSendAttachments, resetSendGate } = await import("../guided/send-gate");
+  const { connectSendAttachments, disconnectSendAttachments, resetSendGate } = await import("../guided/send-gate");
   const { submitAgentMessage } = await import("./agent-compose");
   const submitted: string[] = [];
   let fail = true;
@@ -464,5 +464,6 @@ test("ready attachments ride with the prompt and leave the tray only once it wen
     expect(marked).toBe(1);
   } finally {
     resetSendGate();
+    disconnectSendAttachments();
   }
 });

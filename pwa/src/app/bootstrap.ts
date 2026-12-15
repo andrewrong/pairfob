@@ -4,6 +4,7 @@ import { bindLegacyGestureBoundary } from "../lib/gesture-boundary";
 import { detectLang, initI18n, langPref, setLang, t } from "../lib/i18n";
 import { messageOf } from "../lib/notices";
 import { loadOriginConfig, originConfigErrorIsRecoverable } from "../lib/origin-config";
+import { deleteLegacyAttachmentJournal } from "../features/session/attachments/attachments-runtime";
 import { registerSessionView } from "../features/session/register";
 import { handleFullTerminalVisibility } from "../features/session/full-terminal/full-terminal";
 import { initSwipeBack } from "../features/session/pane-actions";
@@ -87,6 +88,7 @@ export function startApplication(): () => void {
   const page = new AbortController();
   const { signal } = page;
   const releases: Array<() => void> = [];
+  deleteLegacyAttachmentJournal();
 
   const stop = (): void => {
     if (running !== stop) return;

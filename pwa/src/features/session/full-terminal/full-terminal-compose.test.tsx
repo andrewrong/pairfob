@@ -335,29 +335,4 @@ describe("full-terminal compose v2", () => {
       });
     }
   });
-
-  test("live input sends attachments by switching to 组字 first", async () => {
-    const { connectSendAttachments, resetSendGate } = await import("../guided/send-gate");
-    const { sendFullTerminalAttachments } = await import("./full-terminal-compose");
-    let marked = 0;
-    connectSendAttachments({
-      state: () => ({ readyPaths: ["/w/a.png"], pending: 0, blocked: 0 }),
-      subscribe: () => () => undefined,
-      markSent: () => { marked++; },
-      retryBlocked: () => undefined,
-      dropBlocked: () => undefined,
-      acceptPaste: () => false,
-    });
-    try {
-      act(() => { setComposeLive(true); });
-      const sent: Array<[string, boolean]> = [];
-      act(() => { sendFullTerminalAttachments((text, enter) => { sent.push([text, enter]); return true; }, () => undefined); });
-      expect(composeLive()).toBeFalse();
-      expect(paneComposeLive("p1")).toBeFalse();
-      expect(sent).toEqual([["/w/a.png", true]]);
-      expect(marked).toBe(1);
-    } finally {
-      resetSendGate();
-    }
-  });
 });

@@ -1,35 +1,10 @@
-/**
- * Shared attachment scope/session/capability gates and the transfer-port
- * resolver.
- *
- * Every orchestration leaf (the controller, picking, and later recovery)
- * needs the same three facts: whether a live, authorized pane is open on the
- * current computer, whether that computer advertises `upload_file`, and how to
- * obtain the (production or test-injected) transfer port. Holding them here
- * keeps those gates identical everywhere and gives tests one seam to inject a
- * fake port.
- *
- * The controller re-exports the public surface (`currentAttachmentScope`,
- * `attachmentsAllowed`, `setAttachmentTransferPort`, `attachmentDisplayLimits`)
- * so existing module imports are unchanged. This module also wires the
- * extracted image-edit module's port loader, avoiding a controller↔edit cycle.
- */
+/** Which pane an upload belongs to, and whether the computer accepts uploads. */
 import { currentDaemonId, liveSession } from "../../computers/catalog-store";
 import { phase } from "../../connection/connection-store";
 import { capabilityEnabled } from "../../operations/capabilities-store";
 import { openPaneId } from "../session-store";
-import { setAttachmentEditPortLoader } from "./attachments-edit";
-import {
-  FALLBACK_ATTACHMENT_LIMITS,
-  type AnyLiveSession,
-  type AttachmentScope,
-  type AttachmentTransferPort,
-} from "./attach-model";
 
-/** Upload support comes from the computer's GetConfig capabilities. */
-export function uploadFileEnabled(): boolean {
-  return capabilityEnabled("upload_file");
-}
+export type AttachmentScope = { daemonId: string | null; paneId: string };
 
 export function currentAttachmentScope(): AttachmentScope | null {
   const paneId = openPaneId();
@@ -37,66 +12,12 @@ export function currentAttachmentScope(): AttachmentScope | null {
   return { daemonId: currentDaemonId(), paneId };
 }
 
-/** The attach affordance exists only with a live, authorized, capable session. */
+/** The attach button exists only with a live pane on a computer that accepts uploads. */
 export function attachmentsAllowed(): boolean {
-  return currentAttachmentScope() !== null && uploadFileEnabled();
+  return currentAttachmentScope() !== null && capabilityEnabled("upload_file");
 }
 
-/**
- * The pane that opened the sheet is still the live, authorized pane. A mode
- * switch inside the same pane is allowed (captured by the caller's own
- * incarnation lock where insertion needs it).
- */
-export function scopeMatches(scope: AttachmentScope): boolean {
-  return phase() === "live"
-    && openPaneId() === scope.paneId
-    && currentDaemonId() === scope.daemonId
-    && liveSession() !== null;
-}
-
-/** Re-read every gate a queued job must hold before it may touch the wire. */
-export function ownerStillValid(scope: AttachmentScope, session: AnyLiveSession): boolean {
-  return scopeMatches(scope) && uploadFileEnabled() && liveSession() === session;
-}
-
-// --- Transfer port: production adapter loads lazily; tests inject a fake. ---------
-
-let injectedPort: AttachmentTransferPort | null = null;
-let cachedPort: AttachmentTransferPort | null = null;
-
-export function setAttachmentTransferPort(port: AttachmentTransferPort | null): AttachmentTransferPort | null {
-  injectedPort = port;
-  return port;
-}
-
-/** Synchronous limits for capacity UI; canonical port numbers win after load. */
-export function attachmentDisplayLimits() {
-  return injectedPort?.limits ?? cachedPort?.limits ?? FALLBACK_ATTACHMENT_LIMITS;
-}
-
-export async function transferPort(): Promise<AttachmentTransferPort> {
-  if (injectedPort) return injectedPort;
-  if (!cachedPort) {
-    const module = await import("./attachments-transfer");
-    cachedPort = module.productionAttachmentTransfer;
-  }
-  return cachedPort;
-}
-
-// Wire the extracted image-edit module to this resolver so a test fake injected
-// via setAttachmentTransferPort stays visible to editImage without
-// attachments-edit back-importing any orchestration module (no cycle).
-setAttachmentEditPortLoader(transferPort);
-
-/** Thrown before Begin when the session is not established; the row waits for it. */
-export class AttachmentSessionUnavailable extends Error {}
-
-/** Uploads can run as soon as the session is established and not being re-checked. */
-export function attachmentSessionReady(): boolean {
-  const session = liveSession();
-  return !!session?.isConnected() && !session.isChecking?.();
-}
-
-export function requireAttachmentSession(): void {
-  if (!attachmentSessionReady()) throw new AttachmentSessionUnavailable("session not established");
+export function scopeKey(): string | null {
+  const scope = currentAttachmentScope();
+  return scope ? `${scope.daemonId}/${scope.paneId}` : null;
 }
