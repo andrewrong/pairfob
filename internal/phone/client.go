@@ -30,7 +30,9 @@ type Client struct {
 	routeID     [16]byte
 	c2s, s2c    *aead.Direction
 	Established bool
-	Events      []json.RawMessage
+
+	eventsMu sync.Mutex
+	events   []json.RawMessage
 
 	sendMu     sync.Mutex
 	muxMu      sync.Mutex
@@ -339,7 +341,7 @@ func (c *Client) RPCTimeout(op string, params any, timeout time.Duration) (json.
 			return nil, errors.New("invalid RPC response")
 		}
 		if message.ID == "" && (message.Op == "TerminalFrame" || message.Op == "TerminalClosed") {
-			c.Events = append(c.Events, append(json.RawMessage(nil), pt...))
+			c.addEvent(pt)
 			continue
 		}
 		var resp struct {
@@ -381,4 +383,18 @@ func frameError(f envelope.Frame) error {
 		return errors.New("invalid relay error")
 	}
 	return errors.New(b.Code)
+}
+
+func (c *Client) addEvent(pt []byte) {
+	c.eventsMu.Lock()
+	defer c.eventsMu.Unlock()
+	c.events = append(c.events, append(json.RawMessage(nil), pt...))
+}
+
+// Events returns a snapshot of the unsolicited terminal events received so far.
+// It is safe to call while the mux read loop is running.
+func (c *Client) Events() []json.RawMessage {
+	c.eventsMu.Lock()
+	defer c.eventsMu.Unlock()
+	return append([]json.RawMessage(nil), c.events...)
 }
