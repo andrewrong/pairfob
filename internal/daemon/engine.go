@@ -199,7 +199,7 @@ type Engine struct {
 	operations   map[string]*operationRecord
 	operationSeq uint64
 
-	reads       observeGroup
+	reads observeGroup
 
 	media            *mediaRegistry
 	mediaTestHold    <-chan struct{}
