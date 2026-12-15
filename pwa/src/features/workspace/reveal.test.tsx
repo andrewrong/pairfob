@@ -9,7 +9,6 @@ import { attachLiveSession } from "../computers/catalog-store";
 import { replaceAgentsFromSnapshot } from "../dashboard/catalog-store";
 import { WorkspaceSnapshotRestorer } from "../../../test-support/workspace-snapshot-restore";
 import type { WorkspaceSnapshot } from "./model";
-import { emptyMediaView } from "./media-model";
 import { FileDetail } from "./file-detail";
 import { FileList } from "./files";
 import {
@@ -41,7 +40,6 @@ function fileSnapshot(revealFile: boolean): WorkspaceSnapshot {
     directoryTruncated: false,
     file: { path: "a.ts", kind: "text", size: 1, modified_ms: 1, content: "x\n", truncated: false, revision },
     diff: null,
-    media: emptyMediaView(),
     status: null,
     changeLimit: 200,
     changeGroupsExpanded: { staged: true, worktree: true },

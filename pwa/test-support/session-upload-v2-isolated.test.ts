@@ -6,7 +6,7 @@
 // production code; only the wire answers are
 // scripted here.
 import { test, expect, mock } from "bun:test";
-import { Wire } from "./media-wire-fixture";
+import { Wire } from "./wire-fixture";
 import { fingerprint16 } from "../src/lib/protocol/hello";
 import * as sockets from "../src/lib/protocol/frame-socket";
 import * as handshake from "../src/lib/protocol/session-handshake";

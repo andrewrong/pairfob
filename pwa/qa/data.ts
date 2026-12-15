@@ -3,30 +3,11 @@ import type { AgentTraceItem } from "../src/lib/operations";
 import type { PairResult } from "../src/lib/protocol/client";
 import type { DeviceSummary } from "../src/lib/protocol/session-types";
 import type { GitDiff, GitStatus, WorkspaceDescriptor, WorkspaceDirectoryPage, WorkspaceFile } from "../src/lib/workspace";
-import {
-  MEDIA_CHUNK_BYTES,
-  MEDIA_IMAGE_MAX_BYTES,
-  MEDIA_MAX_BYTES,
-  MEDIA_MAX_PIXELS,
-  type WorkspaceMediaChunk,
-  type WorkspaceMediaKind,
-  type WorkspaceMediaOpen,
-} from "../src/lib/protocol/workspace-media";
 import { FIXED_NOW } from "./environment";
 
 export const REVISION = "a".repeat(64);
 export const PANE = "w1:p1";
 
-const TINY_PNG = new Uint8Array([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
-  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53, 0xde, 0x00, 0x00, 0x00,
-  0x0c, 0x49, 0x44, 0x41, 0x54, 0x08, 0xd7, 0x63, 0xf8, 0xcf, 0xc0, 0x00,
-  0x00, 0x00, 0x03, 0x00, 0x01, 0x00, 0x05, 0xfe, 0xd4, 0xef, 0x00, 0x00,
-  0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
-]);
-const TINY_PNG_SHA = "d6ad79754ddf8117ef07ae148ac239cf61d9ff537511a2b6f86e5d5b8de08d6b";
-const MEDIA_HANDLE = "media_" + "a".repeat(32);
 export const ROOT = "/work/pairfob";
 export const PANE_TEXT = [
   "\u001b[1;36mPairfob\u001b[0m  ·  workspace /work/pairfob",
@@ -178,26 +159,6 @@ export function file(path = "src/app.ts"): WorkspaceFile {
   const content = 'import { createRoot } from "react-dom/client";\n\nexport function App() {\n  return <main className="workspace">Ready</main>;\n}\n\ncreateRoot(document.getElementById("app")!).render(<App />);\n';
   return { path, kind: "text", size: new TextEncoder().encode(content).length, modified_ms: FIXED_NOW - 3600000,
     content, truncated: false, revision: REVISION };
-}
-
-export function mediaOpen(path: string): WorkspaceMediaOpen {
-  const kind: WorkspaceMediaKind = /\.(png|jpe?g|gif|webp)$/i.test(path) ? "image"
-    : /\.(mp4|webm|mov|m4v|ogv)$/i.test(path) ? "video"
-    : /\.(mp3|wav|ogg|oga|m4a|aac|flac|weba)$/i.test(path) ? "audio"
-    : "download";
-  const mime = kind === "image" ? "image/png" : kind === "video" ? "video/mp4" : kind === "audio" ? "audio/mpeg"
-    : path.endsWith(".svg") ? "image/svg+xml" : "application/octet-stream";
-  return {
-    handle: MEDIA_HANDLE, path, kind, mime, size: TINY_PNG.length, modified_ms: FIXED_NOW - 3600000, sha256: TINY_PNG_SHA,
-    expires_ms: FIXED_NOW + 60_000, chunk_bytes: MEDIA_CHUNK_BYTES,
-    max_bytes: kind === "image" ? MEDIA_IMAGE_MAX_BYTES : MEDIA_MAX_BYTES,
-    max_pixels: MEDIA_MAX_PIXELS, width: kind === "image" ? 1 : 0, height: kind === "image" ? 1 : 0,
-  };
-}
-
-export function mediaChunk(handle: string, offset: number, length: number): WorkspaceMediaChunk {
-  const bytes = TINY_PNG.subarray(offset, offset + length);
-  return { handle, offset, length: bytes.length, bytes, eof: offset + bytes.length >= TINY_PNG.length };
 }
 
 export function status(): GitStatus {

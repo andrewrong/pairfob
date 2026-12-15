@@ -10,7 +10,6 @@ import { FileIcon } from "./file-icon";
 import { formatBytes, formatModified } from "./format";
 import { GitMark } from "./git-mark";
 import { gitMarks } from "./git-marks";
-import { WorkspaceMedia } from "./media";
 import type { WorkspaceSnapshot } from "./model";
 import { FilePending, ReservedStat } from "./pending";
 import { setWorkspaceWrap, useWorkspaceWrap } from "./prefs";
@@ -87,7 +86,7 @@ export function FileDetail({ snapshot }: { snapshot: WorkspaceSnapshot }) {
     ) : !file ? (
       snapshot.loading && snapshot.pendingReveal ? <FilePending /> : null
     ) : file.kind === "binary" ? (
-      <WorkspaceMedia media={snapshot.media} />
+      <p className="workspace-limit">{t("workspace.binary")}</p>
     ) : (
       <>
         <pre className={`workspace-code${wrap ? " is-wrap" : ""}${reveal ? " workspace-reveal" : ""}`}>
@@ -99,10 +98,6 @@ export function FileDetail({ snapshot }: { snapshot: WorkspaceSnapshot }) {
             </span>)}
           </code>
         </pre>
-        {/* SVG text keeps its safe source and also offers a full-download
-            entry through the owned media surface (SvgHint -> loadWorkspaceMedia
-            fetches the whole file); never injected inline. */}
-        {snapshot.media.role === "svg" ? <WorkspaceMedia media={snapshot.media} /> : null}
       </>
     )}
     {file?.truncated && <p className="workspace-limit">{t("workspace.previewTruncated")}</p>}

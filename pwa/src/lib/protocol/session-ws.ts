@@ -51,7 +51,6 @@ import { connectSession } from "./session-connect.ts";
 import { RelayWarmup } from "./relay-warmup.ts";
 import { isRecord } from "./session-message.ts";
 import {
-  MEDIA_OPEN_RPC_TIMEOUT_MS,
   MUTATION_RPC_TIMEOUT_MS,
   SessionTransport,
   TERMINAL_RPC_TIMEOUT_MS,
@@ -67,11 +66,6 @@ import {
   parseWorkspaceMutation,
   type GitLayer,
 } from "../workspace.ts";
-import {
-  parseWorkspaceMediaChunk,
-  parseWorkspaceMediaClose,
-  parseWorkspaceMediaOpen,
-} from "./workspace-media.ts";
 import {
   isUploadMutation,
   UploadReadinessGate,
@@ -90,7 +84,6 @@ import { AgentTraceRPC } from "./agent-trace.ts";
 export { validateSessionMessage } from "./session-message.ts";
 export { validateSessionEstablished } from "./session-handshake.ts";
 export {
-  MEDIA_OPEN_RPC_TIMEOUT_MS,
   MUTATION_RPC_TIMEOUT_MS,
   READ_RPC_TIMEOUT_MS,
   TERMINAL_RPC_TIMEOUT_MS,
@@ -304,30 +297,6 @@ class ReconnectingSession implements LiveSession {
     parseWorkspaceDirectory(await this.readRPC("WorkspaceList", { pane_id: paneId, path, cursor, limit }));
   workspaceRead = async (paneId: string, path: string) =>
     parseWorkspaceFile(await this.readRPC("WorkspaceRead", { pane_id: paneId, path }));
-  workspaceMediaOpen = async (paneId: string, path: string) => {
-    const transport = await this.captureTransport();
-    if (!transport) return Promise.reject(new ProtocolError("reconnecting", "连接正在恢复"));
-    return parseWorkspaceMediaOpen(await transport.rpc(
-      "WorkspaceMediaOpen",
-      { pane_id: paneId, path },
-      MEDIA_OPEN_RPC_TIMEOUT_MS,
-      undefined,
-      (result) => {
-        // Close on the SAME epoch that performed the Open — never re-capture the
-        // current transport. If the Open epoch is already retired this Close fails
-        // on send; the orphaned remote handle is then reclaimed by the daemon's
-        // own media handle lease (idle/absolute timer) or that session's teardown.
-        if (!isRecord(result) || typeof result.handle !== "string") return;
-        if (!/^media_[0-9a-f]{32}$/u.test(result.handle)) return;
-        const handle = result.handle;
-        void transport.rpc("WorkspaceMediaClose", { handle }).catch(() => undefined);
-      },
-    ));
-  };
-  workspaceMediaRead = async (handle: string, offset: number, length: number) =>
-    parseWorkspaceMediaChunk(await this.readRPC("WorkspaceMediaRead", { handle, offset, length }));
-  workspaceMediaClose = async (handle: string) =>
-    parseWorkspaceMediaClose(await this.readRPC("WorkspaceMediaClose", { handle }));
   workspaceUploadBegin = async (input: UploadBeginInput): Promise<UploadState> =>
     parseUploadState(await this.mutationRPC("WorkspaceUploadBegin", withOperationID(input)), input.upload_id);
   workspaceUploadWrite = async (input: UploadWriteInput): Promise<UploadState> =>

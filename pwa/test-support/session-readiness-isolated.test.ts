@@ -2,7 +2,7 @@
 // separately. Readiness, lifecycle listeners, AEAD and mutation delivery are real.
 import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 import { Window } from "happy-dom";
-import { Wire } from "./media-wire-fixture";
+import { Wire } from "./wire-fixture";
 import { fingerprint16 } from "../src/lib/protocol/hello";
 import { ProtocolError } from "../src/lib/protocol/errors";
 import type { LiveSession } from "../src/lib/protocol/session-types";

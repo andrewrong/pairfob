@@ -82,7 +82,6 @@ func (e *Engine) handleSessionBound(f envelope.Frame) {
 		// SESSION_BOUND retires the old session epoch: drain ITS media. Keyed by
 		// the old pointer, this never touches the new session's media even though
 		// they share the same route.
-		e.closeSessionMedia(old)
 		old.sendMu.Lock()
 		e.wipeSession(old)
 		old.sendMu.Unlock()
@@ -419,7 +418,6 @@ func (e *Engine) failTransportEpoch(s *sess) {
 	e.auditSessionClose("session_send_failed", "send_failed", "", record)
 	stopSessionRPC(s)
 	closeSessionTerminal(s)
-	e.closeSessionMedia(s)
 	s.sendMu.Lock()
 	e.wipeSession(s)
 	s.sendMu.Unlock()
@@ -451,7 +449,6 @@ func (e *Engine) closeSessionWithReason(rid [16]byte, code string, notify bool, 
 	e.auditSessionClose("session_closed", reason, code, record)
 	stopSessionRPC(s)
 	closeSessionTerminal(s)
-	e.closeSessionMedia(s)
 	if notify && code != "" {
 		_ = e.sendSessionFrame(s, envelope.JSON(envelope.TypERROR, rid, envelope.ErrorBody{
 			Code: code, RouteID: hex.EncodeToString(rid[:]), Message: code,
@@ -518,7 +515,6 @@ func (e *Engine) ResetTransport() bool {
 		e.auditSessionClose("session_closed", "relay_transport_reset", "", records[i])
 		stopSessionRPC(s)
 		closeSessionTerminal(s)
-		e.closeSessionMedia(s)
 		s.sendMu.Lock()
 		e.wipeSession(s)
 		s.sendMu.Unlock()
