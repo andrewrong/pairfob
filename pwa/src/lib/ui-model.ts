@@ -43,7 +43,6 @@ export const TERM_MODE_MENU = {
  */
 export type EmptySessionAction = "create" | "retry" | "settings";
 export type EmptySessionCopy = { title: string; detail: string; action?: EmptySessionAction };
-export type NotificationAction = { label: string; disabled: boolean };
 
 /**
  * Pairing is three real protocol steps. A failed attempt records the step it
@@ -78,21 +77,6 @@ export function emptySessionCopy(runtimeKind: string, connected: boolean, canCre
     detail: canCreate ? t("empty.noneCreate") : t("empty.noneOpen"),
     action: canCreate ? "create" : undefined,
   };
-}
-
-export function notificationAction(
-  pushEnabled: boolean | null,
-  pushSubscribed: boolean | null,
-  supported: boolean,
-  loading: boolean,
-): NotificationAction {
-  if (loading) return { label: t("push.loading"), disabled: true };
-  if (!supported) return { label: t("push.unsupported"), disabled: true };
-  if (pushEnabled === false) return { label: t("push.computerOff"), disabled: true };
-  if (pushEnabled === null) return { label: t("push.unknown"), disabled: true };
-  if (pushSubscribed === true) return { label: t("push.on"), disabled: true };
-  if (pushSubscribed === false) return { label: t("push.turnOn"), disabled: false };
-  return { label: t("push.retry"), disabled: false };
 }
 
 export function displayDeviceLabel(label: string): string {

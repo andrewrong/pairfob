@@ -140,7 +140,6 @@ func runDaemon(store *state.Store, sock string) error {
 	runtimeConfig := daemon.RuntimeConfig{
 		MuxProtocol: 2,
 		Origin:      origin,
-		PushEnabled: false,
 		AutoAdmit:   getenv("PAIRFOB_DEV_AUTO_ADMIT", "") == "1",
 		DirectMux:   true,
 	}

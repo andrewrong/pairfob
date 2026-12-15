@@ -22,15 +22,12 @@ type runtimeMonitorLease struct {
 }
 
 type monitoredPane struct {
-	status             string
-	instanceID         string
-	stateChangeSeq     *uint64
-	interactiveReady   *bool
-	launchPending      *bool
-	completionEvidence string
-	workspaceLabel     string
-	tabLabel           string
-	pane               runtime.Pane
+	status           string
+	instanceID       string
+	stateChangeSeq   *uint64
+	interactiveReady *bool
+	launchPending    *bool
+	pane             runtime.Pane
 }
 
 type sessionMonitorState struct {
@@ -88,28 +85,14 @@ func (e *Engine) runRuntimeMonitors(stop <-chan struct{}, every time.Duration) {
 
 	type pokeEvent struct{ reason, paneID string }
 	pokes := make(chan pokeEvent, 64)
-	notifications := make(chan HerdPush, 64)
 	var workers sync.WaitGroup
-	workers.Add(2)
+	workers.Add(1)
 	go func() {
 		defer workers.Done()
 		for {
 			select {
 			case event := <-pokes:
 				e.sendPoke(event.reason, event.paneID)
-			case <-ctx.Done():
-				return
-			}
-		}
-	}()
-	go func() {
-		defer workers.Done()
-		for {
-			select {
-			case event := <-notifications:
-				deliveryCtx, deliveryCancel := context.WithTimeout(ctx, 20*time.Second)
-				_ = e.notifyHerd(deliveryCtx, event)
-				deliveryCancel()
 			case <-ctx.Done():
 				return
 			}
@@ -122,19 +105,10 @@ func (e *Engine) runRuntimeMonitors(stop <-chan struct{}, every time.Duration) {
 			// A Poke only accelerates an authoritative client snapshot.
 		}
 	}
-	emitPush := func(event HerdPush) {
-		select {
-		case notifications <- event:
-		default:
-			// Push is best effort. Keep observation bounded; foreground clients
-			// still converge through Pokes and snapshot polling.
-		}
-	}
-
 	workers.Add(1)
 	go func() {
 		defer workers.Done()
-		e.runSessionMonitor(ctx, runtime.DefaultSession(), every, true, emitPoke, emitPush)
+		e.runSessionMonitor(ctx, runtime.DefaultSession(), every, emitPoke)
 	}()
 
 	leases := map[string]runtimeMonitorLease{}
@@ -177,7 +151,7 @@ func (e *Engine) runRuntimeMonitors(stop <-chan struct{}, every time.Duration) {
 				workers.Add(1)
 				go func(name string) {
 					defer workers.Done()
-					e.runSessionMonitor(monitorCtx, runtime.NamedSession(name), every, false, emitPoke, emitPush)
+					e.runSessionMonitor(monitorCtx, runtime.NamedSession(name), every, emitPoke)
 				}(name)
 			}
 		case now := <-cleanup.C:
@@ -191,13 +165,13 @@ func (e *Engine) runRuntimeMonitors(stop <-chan struct{}, every time.Duration) {
 	}
 }
 
-func (e *Engine) runSessionMonitor(ctx context.Context, session runtime.SessionRef, every time.Duration, allowPush bool, emitPoke func(string, string), emitPush func(HerdPush)) {
+func (e *Engine) runSessionMonitor(ctx context.Context, session runtime.SessionRef, every time.Duration, emitPoke func(string, string)) {
 	state := sessionMonitorState{panes: map[string]monitoredPane{}, availability: runtimeUnknown}
 	subscriber, supportsEvents := e.RT.(runtime.EventSubscriber)
 	membership := []string(nil)
 	for ctx.Err() == nil {
 		if !supportsEvents || len(membership) > 1024 {
-			e.pollRuntimeSession(ctx, session, every, allowPush, &state, emitPoke, emitPush)
+			e.pollRuntimeSession(ctx, session, every, &state, emitPoke)
 			return
 		}
 		stream, err := subscriber.SubscribeEvents(ctx, session, runtime.EventSubscription{PaneIDs: membership})
@@ -206,7 +180,7 @@ func (e *Engine) runSessionMonitor(ctx context.Context, session runtime.SessionR
 				supportsEvents = false
 				continue
 			}
-			e.reconcileRuntimeSession(ctx, session, allowPush, &state, emitPoke, emitPush)
+			e.reconcileRuntimeSession(ctx, session, &state, emitPoke)
 			if !waitRuntimeMonitor(ctx, every) {
 				return
 			}
@@ -215,7 +189,7 @@ func (e *Engine) runSessionMonitor(ctx context.Context, session runtime.SessionR
 
 		// The stream is installed before this authoritative reconciliation, so
 		// transitions during Snapshot remain queued rather than disappearing.
-		changedMembership, nextMembership := e.reconcileRuntimeSession(ctx, session, allowPush, &state, emitPoke, emitPush)
+		changedMembership, nextMembership := e.reconcileRuntimeSession(ctx, session, &state, emitPoke)
 		if changedMembership || !sameStrings(membership, nextMembership) {
 			membership = nextMembership
 			_ = stream.Close()
@@ -259,12 +233,12 @@ func (e *Engine) runSessionMonitor(ctx context.Context, session runtime.SessionR
 						break Drain
 					}
 				}
-				changed, panes := e.reconcileRuntimeSession(ctx, session, allowPush, &state, emitPoke, emitPush)
+				changed, panes := e.reconcileRuntimeSession(ctx, session, &state, emitPoke)
 				if changed || !sameStrings(membership, panes) {
 					membership, reconnect = panes, true
 				}
 			case <-timer.C:
-				changed, panes := e.reconcileRuntimeSession(ctx, session, allowPush, &state, emitPoke, emitPush)
+				changed, panes := e.reconcileRuntimeSession(ctx, session, &state, emitPoke)
 				membership = panes
 				reconnect = changed
 				timer.Reset(healthyEvery)
@@ -283,9 +257,9 @@ func (e *Engine) runSessionMonitor(ctx context.Context, session runtime.SessionR
 	}
 }
 
-func (e *Engine) pollRuntimeSession(ctx context.Context, session runtime.SessionRef, every time.Duration, allowPush bool, state *sessionMonitorState, emitPoke func(string, string), emitPush func(HerdPush)) {
+func (e *Engine) pollRuntimeSession(ctx context.Context, session runtime.SessionRef, every time.Duration, state *sessionMonitorState, emitPoke func(string, string)) {
 	for {
-		e.reconcileRuntimeSession(ctx, session, allowPush, state, emitPoke, emitPush)
+		e.reconcileRuntimeSession(ctx, session, state, emitPoke)
 		if !waitRuntimeMonitor(ctx, every) {
 			return
 		}
@@ -317,7 +291,7 @@ func (e *Engine) monitorSnapshot(ctx context.Context, session runtime.SessionRef
 	return e.decorateAgentActivity(snapshot.Snapshot), nil
 }
 
-func (e *Engine) reconcileRuntimeSession(ctx context.Context, session runtime.SessionRef, allowPush bool, state *sessionMonitorState, emitPoke func(string, string), emitPush func(HerdPush)) (bool, []string) {
+func (e *Engine) reconcileRuntimeSession(ctx context.Context, session runtime.SessionRef, state *sessionMonitorState, emitPoke func(string, string)) (bool, []string) {
 	snapshot, err := e.monitorSnapshot(ctx, session)
 	nextAvailability, reason := transitionRuntimeAvailability(state.availability, err == nil)
 	state.availability = nextAvailability
@@ -327,22 +301,13 @@ func (e *Engine) reconcileRuntimeSession(ctx context.Context, session runtime.Se
 	if err != nil {
 		return false, paneMembership(state.panes)
 	}
-	labels := make(map[string]string, len(snapshot.Workspaces))
-	for _, workspace := range snapshot.Workspaces {
-		labels[workspace.WorkspaceID] = workspace.Label
-	}
-	tabLabels := make(map[string]string, len(snapshot.Tabs))
-	for _, tab := range snapshot.Tabs {
-		tabLabels[tab.TabID] = tab.Label
-	}
 	next := make(map[string]monitoredPane, len(snapshot.Panes))
 	for _, pane := range snapshot.Panes {
 		previous, known := state.panes[pane.PaneID]
 		current := monitoredPane{
 			status: pane.AgentStatus, instanceID: pane.AgentInstanceID,
 			stateChangeSeq: copyUint64(pane.StateChangeSeq), interactiveReady: copyBool(pane.InteractiveReady),
-			launchPending: copyBool(pane.LaunchPending), workspaceLabel: labels[pane.WorkspaceID],
-			tabLabel: tabLabels[pane.TabID], pane: pane,
+			launchPending: copyBool(pane.LaunchPending), pane: pane,
 		}
 		sameOccupant := known && (previous.instanceID == "" || pane.AgentInstanceID == "" || previous.instanceID == pane.AgentInstanceID)
 		if known {
@@ -350,20 +315,6 @@ func (e *Engine) reconcileRuntimeSession(ctx context.Context, session runtime.Se
 		}
 		if !known || !sameOccupant || observedPaneChanged(previous, current) {
 			emitPoke("agent_status", pane.PaneID)
-		}
-		if sameOccupant {
-			current.completionEvidence = previous.completionEvidence
-			sequenceAdvanced := pane.StateChangeSeq != nil && previous.stateChangeSeq != nil && *pane.StateChangeSeq > *previous.stateChangeSeq
-			kind, notify := pushKindForObservation(previous.status, pane.AgentStatus, sequenceAdvanced)
-			if kind == PushDone && (pane.TaskEvidence == "" || pane.TaskEvidence == previous.completionEvidence) {
-				notify = false
-			}
-			if notify && allowPush && e.PushEnabled {
-				emitPush(herdPushForPane(pane, current.workspaceLabel, current.tabLabel, kind))
-			}
-		}
-		if pane.AgentStatus == "done" || !sameOccupant || (pane.LaunchPending != nil && *pane.LaunchPending) {
-			current.completionEvidence = pane.TaskEvidence
 		}
 		next[pane.PaneID] = current
 	}
@@ -378,23 +329,6 @@ func (e *Engine) applyRuntimeEvent(event runtime.Event, emitPoke func(string, st
 	// every validated event as an invalidation only; the following authoritative
 	// snapshot decides status and notification semantics.
 	emitPoke("agent_status", event.PaneID)
-}
-
-func pushKindForObservation(previous, current string, sequenceAdvanced bool) (PushKind, bool) {
-	kind, notify := pushKindForTransition(previous, true, current)
-	if current == "done" && sequenceAdvanced {
-		return PushDone, true
-	}
-	return kind, notify
-}
-
-func herdPushForPane(pane runtime.Pane, workspaceLabel, tabLabel string, kind PushKind) HerdPush {
-	return HerdPush{
-		HerdID: pane.PaneID, Agent: pane.Agent, WorkspaceLabel: workspaceLabel, Cwd: pane.Cwd,
-		PaneLabel: optionalText(pane.Label), TerminalTitle: pane.TerminalTitle, TabLabel: tabLabel,
-		Kind: kind, AgentInstanceID: pane.AgentInstanceID, StateChangeSeq: copyUint64(pane.StateChangeSeq),
-		TaskEvidence: pane.TaskEvidence,
-	}
 }
 
 func observedPaneChanged(previous, current monitoredPane) bool {

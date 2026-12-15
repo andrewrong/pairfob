@@ -4,20 +4,16 @@
 package state
 
 import (
-	"bytes"
-	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math/big"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
 
 	"pairfob/internal/crypto/canon"
@@ -54,12 +50,6 @@ type Device struct {
 	LastSeen          int64              `json:"last_seen,omitempty"`
 	RevokedAt         *int64             `json:"revoked_at,omitempty"`
 	PushSubscriptions []PushSubscription `json:"push_subscriptions,omitempty"`
-}
-
-type VAPID struct {
-	Public  string `json:"public"`
-	Private string `json:"private"`
-	Subject string `json:"subject"`
 }
 
 type OperationError struct {
@@ -351,75 +341,6 @@ func validateDevices(devices []Device) error {
 				return fmt.Errorf("devices.json contains invalid push public key for %q", device.ID)
 			}
 		}
-	}
-	return nil
-}
-
-func (s *Store) LoadOrCreateVAPID(subject string) (VAPID, error) {
-	var v VAPID
-	err := readJSON(s.path("vapid.json"), &v)
-	if err == nil {
-		if err := validateVAPIDSubject(v.Subject); err != nil {
-			return v, err
-		}
-		pub, pubErr := canon.DecodeB64URL(v.Public)
-		priv, privErr := canon.DecodeB64URL(v.Private)
-		if pubErr != nil || privErr != nil || len(pub) != 65 || len(priv) != 32 || pub[0] != 4 {
-			return v, errors.New("vapid.json contains invalid P-256 key")
-		}
-		d := new(big.Int).SetBytes(priv)
-		curve := elliptic.P256()
-		if d.Sign() <= 0 || d.Cmp(curve.Params().N) >= 0 {
-			return v, errors.New("vapid.json contains out-of-range P-256 private key")
-		}
-		x, y := curve.ScalarBaseMult(priv)
-		if !bytes.Equal(pub, elliptic.Marshal(curve, x, y)) {
-			return v, errors.New("vapid.json public/private key mismatch")
-		}
-		return v, nil
-	}
-	if !errors.Is(err, os.ErrNotExist) {
-		return v, err
-	}
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return v, err
-	}
-	priv := key.D.FillBytes(make([]byte, 32))
-	pub := elliptic.Marshal(elliptic.P256(), key.X, key.Y)
-	if subject == "" {
-		subject = "mailto:operator@localhost"
-	}
-	if err := validateVAPIDSubject(subject); err != nil {
-		return v, err
-	}
-	v = VAPID{Public: canon.B64URL(pub), Private: canon.B64URL(priv), Subject: subject}
-	if err := atomicJSON(s.path("vapid.json"), v); err != nil {
-		return v, err
-	}
-	return v, nil
-}
-
-func validateVAPIDSubject(subject string) error {
-	if len(subject) == 0 || len(subject) > 512 {
-		return errors.New("VAPID subject must be 1-512 bytes")
-	}
-	u, err := url.Parse(subject)
-	if err != nil || u.Fragment != "" || u.User != nil {
-		return errors.New("VAPID subject must be a mailto: or https: URL without userinfo or fragment")
-	}
-	switch u.Scheme {
-	case "https":
-		if u.Hostname() == "" {
-			return errors.New("VAPID https subject requires a hostname")
-		}
-	case "mailto":
-		address := strings.TrimPrefix(subject, "mailto:")
-		if address == "" || strings.ContainsAny(address, "?#") {
-			return errors.New("VAPID mailto subject requires an address")
-		}
-	default:
-		return errors.New("VAPID subject scheme must be mailto or https")
 	}
 	return nil
 }

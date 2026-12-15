@@ -2,20 +2,11 @@ import { describe, expect, test } from "bun:test";
 
 const worker = await Bun.file(new URL("../public/sw.js", import.meta.url)).text();
 
-type URLSanitizer = (value: unknown) => string;
 type ShellStrategy = (
   event: { waitUntil: (promise: Promise<unknown>) => void },
   request: Request,
   fallback: string,
 ) => Promise<Response>;
-
-function loadURLSanitizer(): URLSanitizer {
-  const scope = {
-    location: { origin: "https://pairfob.com" },
-    addEventListener: () => undefined,
-  };
-  return new Function("self", `${worker}\nreturn safeNotificationURL;`)(scope) as URLSanitizer;
-}
 
 function loadShellStrategy(options: {
   cached: Response;
@@ -40,13 +31,11 @@ function loadShellStrategy(options: {
   )(scope, caches, options.fetchImpl, setTimer, () => undefined) as ShellStrategy;
 }
 
-describe("notification service worker", () => {
-  test("shows a notification and revalidates its same-origin deep link on click", () => {
-    expect(worker).toContain('self.addEventListener("push"');
-    expect(worker).toContain('self.addEventListener("notificationclick"');
-    expect(worker).toContain("url.origin !== self.location.origin");
-    expect(worker).toContain('url.pathname !== "/pair"');
-    expect(worker).toContain("safeNotificationURL(event.notification.data?.url)");
+describe("service worker", () => {
+  test("does not handle push or notification events", () => {
+    expect(worker).not.toContain('addEventListener("push"');
+    expect(worker).not.toContain('addEventListener("notificationclick"');
+    expect(worker).not.toContain("showNotification");
   });
 
   test("serves the repeat-load shell immediately and caches immutable assets first", () => {
@@ -91,36 +80,6 @@ describe("notification service worker", () => {
     });
     const response = await strategy({ waitUntil: () => undefined }, new Request("https://pairfob.com/pair"), "/pair");
     expect(await response.text()).toBe("cached");
-  });
-
-  test("localizes push titles from kind or fallback copy", () => {
-    const scope = {
-      location: { origin: "https://pairfob.com" },
-      addEventListener: () => undefined,
-    };
-    const copy = new Function("self", `${worker}\nreturn notificationCopy;`)(scope) as (
-      data: Record<string, string>,
-      lang: string,
-    ) => { title: string; body: string };
-    expect(copy({ kind: "needs_you", body: "claude · lab" }, "en")).toEqual({
-      title: "Pairfob · Waiting for you",
-      body: "claude · lab",
-    });
-    expect(copy({ kind: "done" }, "zh").title).toBe("Pairfob · 本轮结束");
-    expect(copy({ title: "Pairfob · 等待确认" }, "en").title).toBe("Pairfob · Waiting for you");
-    expect(copy({}, "en").body).toBe("Agent status updated");
-    expect(copy({}, "zh").body).toBe("Agent 状态已更新");
-  });
-
-  test("accepts only the exact private fragment target", () => {
-    const sanitize = loadURLSanitizer();
-    const valid = "/pair#d=d_0123456789abcdefabcd&notify=1&pane=w0%3Ap1";
-    expect(sanitize(valid)).toBe(valid);
-    expect(sanitize("https://evil.example/pair#d=d_0123456789abcdefabcd&notify=1&pane=w0:p1")).toBe("/pair");
-    expect(sanitize("/other#d=d_0123456789abcdefabcd&notify=1&pane=w0:p1")).toBe("/pair");
-    expect(sanitize("/pair?next=/other#d=d_0123456789abcdefabcd&notify=1&pane=w0:p1")).toBe("/pair");
-    expect(sanitize("/pair#d=d_0123456789abcdefabcd&notify=1&notify=1&pane=w0:p1")).toBe("/pair");
-    expect(sanitize("/pair#d=d_0123456789abcdefabcd&notify=1&pane=/private/path")).toBe("/pair");
   });
 });
 

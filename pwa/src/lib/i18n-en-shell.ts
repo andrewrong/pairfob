@@ -70,8 +70,6 @@ export const enShell: Record<keyof typeof zhShell, string> = {
   "unreach.add": "Add another computer",
   "unreach.forget": "Forget this computer",
   "menu.openInBoard": "Open in Board",
-  "settings.pushOffValue": "Off",
-  "settings.pushHowtoOpen": "How to turn it on at the computer",
   "host.details": "Connection details",
   "host.add": "Add a computer",
   "host.current": "Current",

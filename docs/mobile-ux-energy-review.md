@@ -68,7 +68,7 @@
 
 ### 9. [已修复] 后台还可减少残留计时器与空闲连接
 
-`pwa/src/lib/protocol/session-transport.ts:106` 隐藏时跳过心跳发送，但 interval 继续存在；隐藏时 WS 未自动关闭，服务器仍可能对已建立会话发送 Poke（`internal/daemon/push.go:454`），上层会阻止其触发读取。
+`pwa/src/lib/protocol/session-transport.ts:106` 隐藏时跳过心跳发送，但 interval 继续存在；隐藏时 WS 未自动关闭，服务器仍可能对已建立会话发送 Poke（`internal/daemon/poke.go`），上层会阻止其触发读取。
 
 隐藏时现在清除心跳 interval，回到前台后重建。没有自动关闭 WS，以保持待定变更结果与会话语义。
 

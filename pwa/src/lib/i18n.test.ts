@@ -29,10 +29,8 @@ describe("i18n catalogs", () => {
     expect(t("boot.connecting", { name: "desk" })).toBe("正在连回desk…");
   });
 
-  test("push catalogs cover the former hardcoded copy", () => {
-    expect(t("push.titleBlocked")).toBe("Pairfob · 等待确认");
+  test("catalog resolves quota and terminal copy", () => {
     setLang("en");
-    expect(t("push.titleDone")).toBe("Pairfob · Turn finished");
     expect(t("quota.window.premium")).toBe("Premium interactions");
     expect(t("ft.webglLost")).toContain("WebGL");
   });

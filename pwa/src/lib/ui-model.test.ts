@@ -4,7 +4,6 @@ import {
   emptySessionCopy,
   formatDeviceAge,
   friendlyDeviceLabel,
-  notificationAction,
   pairErrorField,
   shortDeviceId,
   shouldForgetPairFragment,
@@ -96,14 +95,5 @@ describe("UI model", () => {
       action: "settings",
     });
     expect(emptySessionCopy("something-new", true, false).title).toBe("无法确认会话");
-  });
-
-  test("notification action reflects this phone's subscription", () => {
-    expect(notificationAction(true, false, true, false)).toEqual({ label: "打开通知", disabled: false });
-    expect(notificationAction(true, true, true, false)).toEqual({ label: "通知已开启", disabled: true });
-    expect(notificationAction(true, null, true, false)).toEqual({ label: "重试开启通知", disabled: false });
-    expect(notificationAction(false, false, true, false)).toEqual({ label: "电脑端未开启", disabled: true });
-    expect(notificationAction(true, false, false, false)).toEqual({ label: "当前浏览器不支持", disabled: true });
-    expect(notificationAction(true, true, true, true)).toEqual({ label: "正在读取状态…", disabled: true });
   });
 });

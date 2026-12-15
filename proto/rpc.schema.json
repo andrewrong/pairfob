@@ -900,7 +900,6 @@
             "PaneRead",
             "SendText",
             "SendKeys",
-            "PushSubscribe",
             "RevokeDevice",
             "ListDevices",
             "History",
@@ -1058,25 +1057,6 @@
                     "then": { "required": ["expected_prompt"] }
                   }
                 ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        {
-          "if": { "properties": { "op": { "const": "PushSubscribe" } } },
-          "then": {
-            "properties": {
-              "params": {
-                "type": "object",
-                "required": ["operation_id", "endpoint", "p256dh", "auth"],
-                "properties": {
-                  "operation_id": { "$ref": "#/$defs/operationId" },
-                  "endpoint": { "type": "string", "format": "uri", "maxLength": 4096 },
-                  "p256dh": { "type": "string", "minLength": 1, "maxLength": 256 },
-                  "auth": { "type": "string", "minLength": 1, "maxLength": 256 },
-                  "expirationTime": { "type": ["integer", "null"], "minimum": 0 }
-                },
                 "additionalProperties": false
               }
             }

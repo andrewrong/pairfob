@@ -14,7 +14,6 @@ func TestConfigureRuntimeAppliesBootstrapOverrides(t *testing.T) {
 		RelayURL:       "wss://relay.example/v2/ws",
 		ReconnectToken: "fresh-token",
 		DaemonID:       "fresh-daemon",
-		PushEnabled:    true,
 		AutoAdmit:      true,
 	})
 
@@ -24,8 +23,8 @@ func TestConfigureRuntimeAppliesBootstrapOverrides(t *testing.T) {
 	if eng.Reconnect != "fresh-token" || eng.Identity.DaemonID != "fresh-daemon" {
 		t.Fatalf("reconnect=%q identity=%q", eng.Reconnect, eng.Identity.DaemonID)
 	}
-	if !eng.PushEnabled || !eng.AutoAdmit {
-		t.Fatalf("push=%v auto_admit=%v", eng.PushEnabled, eng.AutoAdmit)
+	if !eng.AutoAdmit {
+		t.Fatalf("auto_admit=%v", eng.AutoAdmit)
 	}
 	if target.RelayURL != "wss://relay.example/v2/ws" || target.DaemonID != "fresh-daemon" {
 		t.Fatalf("target=%+v", target)

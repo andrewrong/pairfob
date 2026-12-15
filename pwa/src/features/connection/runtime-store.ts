@@ -13,11 +13,8 @@ export type RuntimeRecord = {
   herdHost: string;
   runtimeKind: string;
   deviceList: DeviceSummary[];
-  pushEnabled: boolean | null;
-  pushSubscribed: boolean | null;
   settingsLoading: boolean;
   devicesError: string;
-  pushConfigError: string;
   /** Bumped so an in-flight settings read for a dead session is dropped. */
   settingsRequest: number;
   /**
@@ -32,11 +29,8 @@ const runtimeDomain = createDomain<RuntimeRecord>("runtime", {
   herdHost: "",
   runtimeKind: "",
   deviceList: [],
-  pushEnabled: null,
-  pushSubscribed: null,
   settingsLoading: false,
   devicesError: "",
-  pushConfigError: "",
   settingsRequest: 0,
   identityPending: false,
 });
@@ -57,7 +51,6 @@ export function beginSettingsRead(): number {
     record.settingsRequest = request;
     record.settingsLoading = true;
     record.devicesError = "";
-    record.pushConfigError = "";
   });
   return request;
 }
@@ -93,38 +86,6 @@ export function setDevicesError(error: string): void {
   write((record) => {
     record.devicesError = error;
   });
-}
-
-export function setPushConfigError(error: string): void {
-  if (read().pushConfigError === error) return;
-  write((record) => {
-    record.pushConfigError = error;
-  });
-}
-
-/** Push availability from GetConfig; `null` means the daemon did not say. */
-export function setPushEnabled(enabled: boolean | null): void {
-  if (read().pushEnabled === enabled) return;
-  write((record) => {
-    record.pushEnabled = enabled;
-  });
-}
-
-export function setPushSubscribed(subscribed: boolean | null): void {
-  if (read().pushSubscribed === subscribed) return;
-  write((record) => {
-    record.pushSubscribed = subscribed;
-  });
-}
-
-/** Push availability from GetConfig, read at action time. */
-export function pushEnabled(): boolean | null {
-  return read().pushEnabled;
-}
-
-/** The push config error the panel shows, read at action time. */
-export function pushConfigError(): string {
-  return read().pushConfigError;
 }
 
 /**
@@ -166,11 +127,8 @@ export function resetRuntime(): void {
     record.herdHost = "";
     record.runtimeKind = "";
     record.deviceList = [];
-    record.pushEnabled = null;
-    record.pushSubscribed = null;
     record.settingsLoading = false;
     record.devicesError = "";
-    record.pushConfigError = "";
     record.settingsRequest += 1;
     record.identityPending = false;
   });

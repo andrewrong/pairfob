@@ -11,7 +11,7 @@ import {
   setTransportSwitching,
 } from "./connection-store";
 import { dashboardStore, replaceAgentsFromSnapshot } from "../dashboard/catalog-store";
-import { applyRuntimeIdentity, runtimeStore, setPushEnabled } from "./runtime-store";
+import { applyRuntimeIdentity, runtimeStore } from "./runtime-store";
 import { queueSnapshot, resetPaneView, selectPane, sessionStore, setFullTerminal, setPaneReadBusy, snapshotIsPending } from "../session/session-store";
 import { domainStores } from "../../app/domain-publication";
 import type { LiveSession } from "../../lib/protocol/session-types";
@@ -56,7 +56,6 @@ function watchAllDomains(): void {
 function live(): void {
   attachLiveSession(session);
   applyRuntimeIdentity({ herdHost: "macbook", runtimeKind: "herdr" });
-  setPushEnabled(true);
   applyCapabilities({ ...NO_OPERATION_CAPABILITIES, create_tab: true, close_pane: true }, ["codex"]);
   setOperationBusy(true);
   noteRelayRtt(42);
@@ -100,7 +99,6 @@ describe("session retirement", () => {
     expect(liveSession()).toBeNull();
     expect(runtimeStore.get().herdHost).toBe("");
     expect(runtimeStore.get().runtimeKind).toBe("");
-    expect(runtimeStore.get().pushEnabled).toBeNull();
     expect(runtimeStore.get().deviceList).toEqual([]);
     expect(capabilityEnabled("create_tab")).toBe(false);
     expect(capabilityEnabled("close_pane")).toBe(false);

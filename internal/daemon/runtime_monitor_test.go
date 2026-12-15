@@ -2,16 +2,11 @@ package daemon
 
 import (
 	"context"
-	"io"
-	"net/http"
-	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"pairfob/internal/runtime"
-	"pairfob/internal/state"
 )
 
 type monitorTestStream struct {
@@ -162,69 +157,6 @@ func TestRuntimeMonitorSubscribesMembershipAcceleratesAndReconnects(t *testing.T
 	}
 }
 
-func TestRuntimeMonitorCancelsBoundedPushDeliveryOnShutdown(t *testing.T) {
-	rt := newMonitorTestRuntime()
-	sequence1 := uint64(1)
-	pane := rt.Fake.Snap.Panes[0]
-	pane.AgentStatus, pane.AgentInstanceID, pane.StateChangeSeq = "idle", "instance", &sequence1
-	snapshot := rt.Fake.Snap
-	snapshot.Panes = []runtime.Pane{pane}
-	rt.setSnapshot(snapshot)
-
-	engine := NewEngine(nil, nil, rt)
-	ref, appendEvent := taskActivityFixture(t, engine)
-	pane.AgentSession = ref
-	pub, priv := testVAPID(t)
-	userPub, userAuth := testPushSubscriptionKeys(t)
-	started := make(chan struct{})
-	engine.VAPIDPublic, engine.VAPIDPrivate, engine.VAPIDSubject = pub, priv, "mailto:probe@example.invalid"
-	engine.PushHTTPClient = &http.Client{Transport: &holdRoundTripper{started: started}}
-	engine.PushEnabled = true
-	engine.DaemonID = "daemon-test"
-	engine.Devices["dev_12345678"] = &Device{ID: "dev_12345678", PushSubscriptions: []state.PushSubscription{{
-		Endpoint: "https://push.example.test/one", P256DH: userPub, Auth: userAuth,
-	}}}
-	stop, done := make(chan struct{}), make(chan struct{})
-	go func() {
-		engine.MonitorPush(stop, time.Second)
-		close(done)
-	}()
-	_ = waitMonitorCall(t, rt.subscribeCh, func(call monitorSubscribeCall) bool { return len(call.panes) == 0 })
-	stream := waitMonitorCall(t, rt.subscribeCh, func(call monitorSubscribeCall) bool { return len(call.panes) == 1 })
-
-	appendEvent(`{"type":"event_msg","payload":{"type":"task_started"}}`)
-	sequence2 := uint64(2)
-	pane.AgentStatus, pane.StateChangeSeq = "working", &sequence2
-	snapshot.Panes = []runtime.Pane{pane}
-	rt.setSnapshot(snapshot)
-	beforeWorking := rt.observeCount("")
-	stream.stream.events <- runtime.Event{Kind: runtime.EventAgentStatus, PaneID: pane.PaneID, AgentStatus: "done"}
-	deadline := time.Now().Add(time.Second)
-	for rt.observeCount("") == beforeWorking && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	if rt.observeCount("") == beforeWorking {
-		t.Fatal("working snapshot was not reconciled")
-	}
-	appendEvent(`{"type":"event_msg","payload":{"type":"task_complete"}}`)
-	sequence3 := uint64(3)
-	pane.AgentStatus, pane.StateChangeSeq = "done", &sequence3
-	snapshot.Panes = []runtime.Pane{pane}
-	rt.setSnapshot(snapshot)
-	stream.stream.events <- runtime.Event{Kind: runtime.EventAgentStatus, PaneID: pane.PaneID, AgentStatus: "done"}
-	select {
-	case <-started:
-	case <-time.After(2 * time.Second):
-		t.Fatal("push delivery did not start")
-	}
-	close(stop)
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("monitor shutdown did not cancel push delivery")
-	}
-}
-
 func TestRuntimeMonitorBacksOffAfterStreamEOF(t *testing.T) {
 	rt := newMonitorTestRuntime()
 	rt.closeImmediately = true
@@ -271,17 +203,17 @@ func TestNamedRuntimeFailureDoesNotEmitDefaultAvailability(t *testing.T) {
 	engine := NewEngine(nil, nil, rt)
 	var namedPokes []string
 	namedState := sessionMonitorState{panes: map[string]monitoredPane{}}
-	engine.reconcileRuntimeSession(context.Background(), runtime.NamedSession("alpha"), false, &namedState, func(reason, _ string) {
+	engine.reconcileRuntimeSession(context.Background(), runtime.NamedSession("alpha"), &namedState, func(reason, _ string) {
 		namedPokes = append(namedPokes, reason)
-	}, func(HerdPush) {})
+	})
 	if len(namedPokes) != 0 {
 		t.Fatalf("named runtime emitted default availability: %v", namedPokes)
 	}
 	var defaultPokes []string
 	defaultState := sessionMonitorState{panes: map[string]monitoredPane{}}
-	engine.reconcileRuntimeSession(context.Background(), runtime.DefaultSession(), true, &defaultState, func(reason, _ string) {
+	engine.reconcileRuntimeSession(context.Background(), runtime.DefaultSession(), &defaultState, func(reason, _ string) {
 		defaultPokes = append(defaultPokes, reason)
-	}, func(HerdPush) {})
+	})
 	if len(defaultPokes) != 1 || defaultPokes[0] != "herdr_offline" {
 		t.Fatalf("default availability pokes=%v", defaultPokes)
 	}
@@ -308,83 +240,33 @@ func TestRuntimeMonitorLeasesNamedSessionIndependently(t *testing.T) {
 	<-done
 }
 
-type countPushTransport struct{ calls atomic.Int64 }
-
-func (c *countPushTransport) RoundTrip(*http.Request) (*http.Response, error) {
-	c.calls.Add(1)
-	return &http.Response{StatusCode: http.StatusCreated, Status: "201 Created", Body: io.NopCloser(strings.NewReader("")), Header: http.Header{}}, nil
-}
-
-func TestStatusEventOnlyInvalidatesAndNewSnapshotSequenceRearms(t *testing.T) {
+func TestRuntimeEventOnlyPokesAndNewSnapshotPokes(t *testing.T) {
+	// covers: A1
 	rt := newMonitorTestRuntime()
 	sequence := uint64(1)
-	oldPane := rt.Fake.Snap.Panes[0]
-	oldPane.AgentStatus = "done"
-	oldPane.AgentInstanceID = "old-instance"
-	oldPane.StateChangeSeq = &sequence
+	pane := rt.Fake.Snap.Panes[0]
+	pane.AgentStatus, pane.AgentInstanceID, pane.StateChangeSeq = "done", "old-instance", &sequence
 	engine := NewEngine(nil, nil, rt)
-	ref, appendEvent := taskActivityFixture(t, engine)
-	oldPane.AgentSession = ref
-	appendEvent(`{"type":"event_msg","payload":{"type":"task_complete"}}`)
-	pub, priv := testVAPID(t)
-	userPub, userAuth := testPushSubscriptionKeys(t)
-	transport := &countPushTransport{}
-	engine.VAPIDPublic, engine.VAPIDPrivate, engine.VAPIDSubject = pub, priv, "mailto:probe@example.invalid"
-	engine.PushHTTPClient = &http.Client{Transport: transport}
-	engine.PushEnabled = true
-	engine.DaemonID = "daemon-test"
-	engine.Devices["dev_12345678"] = &Device{ID: "dev_12345678", PushSubscriptions: []state.PushSubscription{{
-		Endpoint: "https://push.example.test/one", P256DH: userPub, Auth: userAuth,
-	}}}
 	monitorState := sessionMonitorState{panes: map[string]monitoredPane{
-		"w0:p1": {status: "done", instanceID: "old-instance", stateChangeSeq: copyUint64(&sequence), pane: oldPane},
+		"w0:p1": {status: "done", instanceID: "old-instance", stateChangeSeq: copyUint64(&sequence), pane: pane},
 	}}
-	pokes := 0
-	engine.applyRuntimeEvent(runtime.Event{Kind: runtime.EventAgentStatus, PaneID: "w0:p1", AgentStatus: "working"}, func(string, string) { pokes++ })
-	if monitorState.panes["w0:p1"].status != "done" || transport.calls.Load() != 0 || pokes != 1 {
-		t.Fatalf("unversioned event changed authority: state=%+v pushes=%d pokes=%d", monitorState.panes["w0:p1"], transport.calls.Load(), pokes)
+	var pokes []string
+	emit := func(reason, paneID string) { pokes = append(pokes, reason+"/"+paneID) }
+	engine.applyRuntimeEvent(runtime.Event{Kind: runtime.EventAgentStatus, PaneID: "w0:p1", AgentStatus: "working"}, emit)
+	if monitorState.panes["w0:p1"].status != "done" || len(pokes) != 1 || pokes[0] != "agent_status/w0:p1" {
+		t.Fatalf("unversioned event changed authority: state=%+v pokes=%v", monitorState.panes["w0:p1"], pokes)
 	}
-
+	pokes = nil
 	sequence = 2
-	newPane := oldPane
-	newPane.AgentInstanceID = "new-instance"
-	newPane.StateChangeSeq = &sequence
-	rt.setSnapshot(runtime.Snapshot{Panes: []runtime.Pane{newPane}})
-	emitPush := func(event HerdPush) { _ = engine.NotifyHerd(event) }
-	engine.reconcileRuntimeSession(context.Background(), runtime.DefaultSession(), true, &monitorState, func(string, string) {}, emitPush)
-	if calls := transport.calls.Load(); calls != 0 {
-		t.Fatalf("stale event notified a replacement occupant: %d", calls)
+	pane.StateChangeSeq = &sequence
+	rt.setSnapshot(runtime.Snapshot{Panes: []runtime.Pane{pane}})
+	engine.reconcileRuntimeSession(context.Background(), runtime.DefaultSession(), &monitorState, emit)
+	if len(pokes) != 2 || pokes[0] != "herdr_online/" || pokes[1] != "agent_status/"+pane.PaneID {
+		t.Fatalf("first observation did not poke online + new sequence: %v", pokes)
 	}
-
-	sequence = 3
-	appendEvent(`{"type":"event_msg","payload":{"type":"task_complete"}}`)
-	newPane.StateChangeSeq = &sequence
-	rt.setSnapshot(runtime.Snapshot{Panes: []runtime.Pane{newPane}})
-	engine.reconcileRuntimeSession(context.Background(), runtime.DefaultSession(), true, &monitorState, func(string, string) {}, emitPush)
-	if calls := transport.calls.Load(); calls != 1 {
-		t.Fatalf("same-status completion sequence did not rearm: %d", calls)
-	}
-	engine.reconcileRuntimeSession(context.Background(), runtime.DefaultSession(), true, &monitorState, func(string, string) {}, emitPush)
-	if calls := transport.calls.Load(); calls != 1 {
-		t.Fatalf("unchanged authoritative snapshot duplicated notification: %d", calls)
-	}
-	// Native turn records can advance before the runtime status sequence does.
-	appendEvent(`{"type":"event_msg","payload":{"type":"task_started"}}`)
-	engine.reconcileRuntimeSession(context.Background(), runtime.DefaultSession(), true, &monitorState, func(string, string) {}, emitPush)
-	appendEvent(`{"type":"event_msg","payload":{"type":"task_complete"}}`)
-	engine.reconcileRuntimeSession(context.Background(), runtime.DefaultSession(), true, &monitorState, func(string, string) {}, emitPush)
-	if calls := transport.calls.Load(); calls != 2 {
-		t.Fatalf("new task was suppressed by an unchanged runtime sequence: %d", calls)
-	}
-}
-
-func TestSnapshotSequenceRearmsCompletionWithoutObservedWorking(t *testing.T) {
-	kind, notify := pushKindForObservation("done", "done", true)
-	if !notify || kind != PushDone {
-		t.Fatalf("kind=%q notify=%v", kind, notify)
-	}
-	if kind, notify = pushKindForObservation("done", "done", false); notify || kind != "" {
-		t.Fatalf("unchanged done snapshot notified: kind=%q notify=%v", kind, notify)
+	engine.reconcileRuntimeSession(context.Background(), runtime.DefaultSession(), &monitorState, emit)
+	if len(pokes) != 2 {
+		t.Fatalf("unchanged snapshot poked again: %v", pokes)
 	}
 }
 
