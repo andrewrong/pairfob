@@ -66,8 +66,33 @@ func AttachBase(root string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	top, err := UploadDir()
+	if err != nil {
+		return "", err
+	}
 	sum := sha256.Sum256([]byte(canon))
-	return filepath.Join(os.TempDir(), attachTempDirName, hex.EncodeToString(sum[:])[:16]), nil
+	return filepath.Join(top, hex.EncodeToString(sum[:])[:16]), nil
+}
+
+// UploadDirEnv names the variable that relocates the upload directory.
+const UploadDirEnv = "PAIRFOB_UPLOAD_DIR"
+
+// DefaultUploadDir is the upload directory when UploadDirEnv is unset.
+func DefaultUploadDir() string {
+	return filepath.Join(os.TempDir(), attachTempDirName)
+}
+
+// UploadDir returns the directory holding all uploads: $PAIRFOB_UPLOAD_DIR
+// (which must be absolute) or the default under os.TempDir().
+func UploadDir() (string, error) {
+	dir := os.Getenv(UploadDirEnv)
+	if dir == "" {
+		return DefaultUploadDir(), nil
+	}
+	if !filepath.IsAbs(dir) {
+		return "", fmt.Errorf("%s must be an absolute path, got %q", UploadDirEnv, dir)
+	}
+	return filepath.Clean(dir), nil
 }
 
 // AttachStage is one in-progress upload. Writes must arrive in order.
@@ -200,3 +225,6 @@ func (st *AttachStage) discardLocked() {
 	_ = st.root.RemoveAll(st.dir)
 	_ = st.root.Close()
 }
+
+// Dir returns the staging directory name (the `<uuid>` component) of the upload.
+func (st *AttachStage) Dir() string { return st.dir }

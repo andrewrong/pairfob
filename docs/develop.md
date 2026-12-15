@@ -27,6 +27,16 @@ first, then the listed roots in the order written, and the first root that
 holds the session id wins. Every root gets the same symlink and containment
 checks.
 
+Phone uploads (screenshots) are stored under
+`<upload dir>/<16 hex root hash>/<uuid>/`. The upload dir is
+`$PAIRFOB_UPLOAD_DIR` (must be an absolute path, created with mode 0700 if
+missing; the daemon refuses to start otherwise) and defaults to
+`os.TempDir()/pairfob-attachments`. The daemon deletes upload directories last
+modified more than 24 hours ago at startup and then every hour; uploads still
+in progress are kept, and nothing outside the upload dir is touched. When
+`PAIRFOB_UPLOAD_DIR` is set, the old default directory is also cleaned (not
+moved). Voice recordings are still deleted right after transcription.
+
 Claude history and trace (`internal/journal/claude_user.go`) show a
 `queued_command` attachment of `origin.kind` `human` with `humanTurn` true as a
 user message, since a prompt typed while the session is busy is stored there.
