@@ -34,6 +34,7 @@ func (e *Engine) rpcGetConfig(s *sess, id string, params json.RawMessage) {
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	descriptor, describeErr := e.RT.Describe(ctx, runtime.DefaultSession())
 	cancel()
+	uploadOK := describeErr == nil && descriptor.Supports(runtime.FeatureSnapshot)
 	capabilities := map[string]bool{
 		"create_conversation":  descriptor.Supports(runtime.FeatureCreateConversation),
 		"create_tab":           descriptor.Supports(runtime.FeatureCreateTab),
@@ -49,8 +50,8 @@ func (e *Engine) rpcGetConfig(s *sess, id string, params json.RawMessage) {
 		"zoom_pane":            descriptor.Supports(runtime.FeatureLayoutZoom),
 		"rename_file":          describeErr == nil && descriptor.Supports(runtime.FeatureSnapshot),
 		"delete_file":          describeErr == nil && descriptor.Supports(runtime.FeatureSnapshot),
-		"upload_file":          describeErr == nil && descriptor.Supports(runtime.FeatureSnapshot),
-		"upload_file_v2":       describeErr == nil && descriptor.Supports(runtime.FeatureSnapshot),
+		"upload_file":          uploadOK, // legacy key; old pages read it only when upload_file_v2 is absent
+		"upload_file_v2":       uploadOK,
 		"agent_trace_sessions": true,
 		"transcribe_audio":     transcribeEndpoint() != "",
 	}

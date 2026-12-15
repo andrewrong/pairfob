@@ -1,5 +1,5 @@
 // Workspace upload (attachment) RPC result types and strict parsers.
-// Wire contract: proto/workspace-upload.md. UploadState has EXACT keys,
+// Wire contract: proto/workspace-upload-v2.md. UploadState has EXACT keys,
 // sha256 is lower-case 64-hex, chunk_bytes is exactly 32 KiB, committed
 // offset must equal size, and committed paths must be absolute and free of
 // control characters.

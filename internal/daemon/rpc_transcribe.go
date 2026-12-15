@@ -104,9 +104,6 @@ func recordingInfo(entry *uploadEntry, path string) (int64, string) {
 func (e *Engine) claimRecording(entry *uploadEntry) (path, code, msg string) {
 	entry.mu.Lock()
 	defer entry.mu.Unlock()
-	if entry.expired {
-		return "", "workspace_not_found", "upload handle is no longer available"
-	}
 	if entry.state != uploadStateCommitted || entry.finalPath == "" {
 		return "", "conflict", "upload is not committed"
 	}
