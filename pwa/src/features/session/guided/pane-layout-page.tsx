@@ -1,11 +1,11 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, LayoutGrid } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { agentTitle, type DashboardAgentCard as AgentCard } from "../../../lib/dashboard";
 import { t } from "../../../lib/i18n";
 import type { LayoutDirection } from "../../../lib/operations";
 import type { TabLayoutView } from "../../../lib/layout";
-import { directionalPanes, layoutActionReason, type BoardLayoutAction, type PaneMenuModel } from "../../board/model/pane-menu";
-import { useBoard } from "../../board/hooks";
+import { directionalPanes, layoutActionReason, type LayoutAction, type PaneMenuModel } from "./layout-actions";
+import { useLayouts } from "../../dashboard/layout-hooks";
 import { liveAgents } from "../../dashboard/catalog-store";
 import { useDashboard } from "../../dashboard/hooks";
 import { layoutSelectedPane } from "../../operations/controller";
@@ -14,7 +14,6 @@ import { useConnection } from "../../connection/hooks";
 import { openPane } from "../../connection/controller";
 import { liveSession } from "../../computers/catalog-store";
 import { usePreferences } from "../../settings/hooks";
-import { openBoard } from "../../../pages/board/board-bridge";
 import { MenuGroup, MenuRow, MenuSetting, MenuSwitch } from "../../../shared/ui/overlay/menu-controls";
 import type { ActionSheetController } from "../../../shared/ui/overlay/action-sheet";
 import { Button } from "../../../shared/ui/primitives";
@@ -54,11 +53,11 @@ export function cellStyle(box: Pick<CellBox, "x" | "y" | "width" | "height">) {
   return { left: `${box.x}%`, top: `${box.y}%`, width: `${box.width}%`, height: `${box.height}%` };
 }
 
-/** The layout of the tab this pane sits in, from the board's snapshot. */
+/** The layout of the tab this pane sits in, from the daemon snapshot. */
 export function useTabLayout(agent: Pick<AgentCard, "workspaceId" | "tabId"> | undefined): TabLayoutView | null {
-  const board = useBoard();
+  const { layouts } = useLayouts();
   if (!agent) return null;
-  return board.layouts.find(item => item.workspaceId === agent.workspaceId && item.tabId === agent.tabId) ?? null;
+  return layouts.find(item => item.workspaceId === agent.workspaceId && item.tabId === agent.tabId) ?? null;
 }
 
 /** The divider on this cell's edge that faces a neighbour: one per axis, or none. */
@@ -89,7 +88,7 @@ export function PaneLayoutPage({ modal, agent }: { modal: ActionSheetController;
   const [message, setMessage] = useState("");
   const pendingRef = useRef(false);
   const layout = useTabLayout(agent);
-  const model: PaneMenuModel = { title: "", subtitle: "", entries: [], notice: "", layout, paneId: agent.paneId,
+  const model: PaneMenuModel = { layout, paneId: agent.paneId,
     disabledReason: !networkOnline || !liveSession()?.isConnected() ? t("boardMenu.offline")
       : operationBusy || pending ? t("boardMenu.busy") : "" };
   const split = !!layout && layout.panes.length > 1;
@@ -102,12 +101,12 @@ export function PaneLayoutPage({ modal, agent }: { modal: ActionSheetController;
     setMessage("");
     try { await work(); } finally { pendingRef.current = false; setPending(false); }
   };
-  const adjust = (action: BoardLayoutAction, amount = RESIZE_STEP) => {
+  const adjust = (action: LayoutAction, amount = RESIZE_STEP) => {
     if (layoutActionReason(model, action)) return;
     void run(() => layoutSelectedPane(action.kind, agent, { valid, choice: action.kind === "resize"
       ? { kind: "resize", direction: action.direction, amount } : { kind: "swap", direction: action.direction } }));
   };
-  const blocked = (action: BoardLayoutAction) => !!layoutActionReason(model, action);
+  const blocked = (action: LayoutAction) => !!layoutActionReason(model, action);
   const pane = layout?.panes.find(item => item.paneId === agent.paneId);
   const share = (part: number, whole: number) => t("layout.share", { n: Math.round((part / whole) * 100) });
   const title = (id: string) => { const item = agents.find(card => card.paneId === id); return item ? agentTitle(item, listGroup) : ""; };
@@ -128,8 +127,6 @@ export function PaneLayoutPage({ modal, agent }: { modal: ActionSheetController;
     <MenuGroup>
       {canFill && <MenuSwitch label={t("fill.enter")} checked={!!layout?.zoomed}
         onChange={(on) => { if (!model.disabledReason) void run(() => layoutSelectedPane("zoom", agent, { valid, zoomMode: on ? "on" : "off" })); }} />}
-      <MenuRow icon={<LayoutGrid size={18} />} label={t("pm.board")} next modal={modal}
-        action={() => openBoard({ workspaceId: agent.workspaceId, tabId: agent.tabId })} />
     </MenuGroup>
     {split && !layout?.zoomed && (caps.resize_pane || caps.swap_pane) && <details className="pane-precise">
       <summary>{t("pm.precise")}</summary>

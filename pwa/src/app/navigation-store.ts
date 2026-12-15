@@ -1,6 +1,5 @@
 import { nextTransition, transitionFor, type TransitionKind } from "./transition";
-import { batch, createDomain } from "../shared/model/domain-store";
-import { boardStore, boardReturn, stageBoardReturnCleared } from "../features/board/layout-store";
+import { createDomain } from "../shared/model/domain-store";
 import { composeTransaction } from "../shared/model/compose-transaction";
 
 /**
@@ -9,7 +8,7 @@ import { composeTransaction } from "../shared/model/compose-transaction";
  * renders the page for the current screen — so a navigation is one typed action
  * here plus a paint, never a `root.render(screen)` call.
  */
-export type Screen = "home" | "pane" | "workspace" | "settings" | "computers" | "board";
+export type Screen = "home" | "pane" | "workspace" | "settings" | "computers";
 
 export type NavigationRecord = {
   screen: Screen;
@@ -75,18 +74,11 @@ export function computersFrom(): "home" | "settings" {
   return read().computersFrom;
 }
 
-/**
- * Leave the pane for the screen it was opened from. A board opening collapses
- * back into its tile, so the board also drops its return flag here.
- */
+/** Leave the pane for the list it was opened from. */
 export function leavePaneScreen(): void {
-  const toBoard = boardReturn();
-  composeTransaction([navigationStore, boardStore], () => {
-    batch(() => {
-      stageBoardReturnCleared();
-      stage((record) => {
-        record.screen = toBoard ? "board" : "home";
-      });
+  composeTransaction([navigationStore], () => {
+    stage((record) => {
+      record.screen = "home";
     });
   });
 }

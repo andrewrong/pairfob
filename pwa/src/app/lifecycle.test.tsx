@@ -24,7 +24,6 @@ const { setCredential, setComputers, setAddingComputer, attachLiveSession } = aw
 const { setTermFontPx, setListGroup, setListGroupCollapsed } = await import("../features/settings/preferences-store");
 const { replaceAgentsFromSnapshot } = await import("../features/dashboard/catalog-store");
 const { clearNotice } = await import("./notices-store");
-const { setBoardReturn } = await import("../features/board/layout-store");
 
 function session(): LiveSession {
   return { isConnected: () => true } as LiveSession;
@@ -56,7 +55,6 @@ function resetLifecycleDomains(): void {
   setFullTerminal(false);
   setAgentChat(false);
   setTermSelect(false);
-  setBoardReturn(false);
   clearNotice();
   setOperationBusy(false);
   setTermFontPx(12);

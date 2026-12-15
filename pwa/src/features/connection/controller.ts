@@ -47,7 +47,6 @@ import { resetPaneView } from "../session/session-store";
 import { wsURLForOrigin } from "./connection-store";
 import { applyComposeDraft, bumpViewIncarnation, captureComposeDraft, currentViewIncarnation, parkComposeView } from "../session/drafts/compose-drafts";
 import { clearAgentTraceCache } from "../../lib/agent-trace-cache";
-import { clearBoardPreviews } from "../board/preview/store";
 import { liveView, liveViewIsCurrent } from "./generations";
 import { openPaneWithOwner as openOwnedPane, type PaneNavigation } from "./open-pane";
 import { observeP2PAttempt, observeSessionEvent } from "./session-events";
@@ -67,7 +66,6 @@ import {
 } from "./lifecycle";
 import type { RetirementPorts } from "./retirement";
 import { isDesk } from "../../app/viewport";
-import { refreshBoardPreviews } from "../../features/board/preview/refresh";
 import { composeField, preserveCompose } from "../../features/session/guided/compose";
 import { dropQueuedKeys } from "../../features/session/guided/keys";
 import { paneReadLines } from "../../features/session/guided/pane-model";
@@ -109,22 +107,18 @@ function recoveryBlocksPolling(): boolean {
 const livePolling = createLivePolling({
   canRun: () => !recoveryBlocksPolling() && networkOnline() && document.visibilityState === "visible" &&
     connectionStore.get().phase === "live" && liveSession()?.isConnected() === true,
-  canReadPane: () => !recoveryBlocksPolling() && (
-    (currentScreen() === "pane" && Boolean(openPaneId()) && !isFullTerminal()) ||
-    currentScreen() === "board"
-  ),
+  canReadPane: () => !recoveryBlocksPolling() && currentScreen() === "pane" && Boolean(openPaneId()) && !isFullTerminal(),
   paneDelayMs: paneFallbackDelayMs,
   refreshSnapshot: () => refreshSnapshot(),
   refreshPane: async () => {
-    if (currentScreen() === "board") await refreshBoardPreviews();
-    else await refreshPaneRead();
+    await refreshPaneRead();
   },
 });
 
 /** Delay to the next fallback pane read; backs off while the open pane stays unchanged. */
 export function paneFallbackDelayMs(): number {
   const unchanged = unchangedPaneReads(`${currentScreen()}:${openPaneId()}`);
-  return panePollDelayMs(isAgentChat(), selectedAgent()?.status === "working", currentScreen() === "board", unchanged);
+  return panePollDelayMs(isAgentChat(), selectedAgent()?.status === "working", unchanged);
 }
 const computerSessions = new ComputerSessions(3);
 const connectComputerSession: SessionConnector = (credential, observeP2PAttempt) => {
@@ -158,7 +152,6 @@ function resetPaneReadRequests(): void {
 const retirementPorts: RetirementPorts = {
   bumpViewIncarnation,
   clearAgentTraceCache,
-  clearBoardPreviews,
 };
 
 const lifecyclePorts: LifecyclePorts = {
@@ -354,7 +347,7 @@ export async function openPaneWithOwner(paneId: string, source?: HTMLElement | n
     resolvedTermMode: resolvedPaneTermMode,
     queuedKind,
     nextTransition: (kind, id) => nextTransition(kind as "fade" | "push" | "pop" | "expand", id),
-    transitionFor: (from, to) => transitionFor(from as "home" | "pane" | "workspace" | "settings" | "computers" | "board", to as "pane"),
+    transitionFor: (from, to) => transitionFor(from as "home" | "pane" | "workspace" | "settings" | "computers", to as "pane"),
     currentScreen,
     isFullTerminal,
     findAgent: (id) => dashboardStore.get().agents.find((item) => item.paneId === id),
@@ -507,8 +500,7 @@ export async function refreshFromSession(): Promise<void> {
   // foreground/reconnect tail read against the identity it must belong to.
   resetPaneBackoff();
   await refreshSnapshot();
-  if (currentScreen() === "board") await refreshBoardPreviews();
-  else if (currentScreen() === "pane" && openPaneId() && !isFullTerminal()) await refreshPaneRead();
+  if (currentScreen() === "pane" && openPaneId() && !isFullTerminal()) await refreshPaneRead();
 }
 
 export function wakeLiveReads(): void {

@@ -28,7 +28,6 @@ import {
   renameTab,
   renameWorkspace,
 } from "../../features/operations/controller";
-import { openBoard } from "../board/board-bridge";
 import { openCreateSheet } from "./create-bridge";
 
 export function openListPaneMenu(agent: AgentCard): void {
@@ -58,8 +57,6 @@ function runObjectMenuAction(kind: ObjectMenuKind, agent: AgentCard): void | Pro
     case "newTabBeside":
     case "newTabInWorkspace":
       return openCreateSheet({ workspaceId: agent.workspaceId });
-    case "openBoard":
-      return openBoard({ workspaceId: agent.workspaceId, tabId: agent.tabId });
     case "renamePane":
       return renamePane(agent);
     case "closePane":

@@ -85,7 +85,6 @@ const { commitView } = await import("../src/app/host");
 const { mountApp, unmountApp, isAppMounted } = await import("../src/app/mount");
 const { disposeFullTerminal, getFullTerminalView, handleFullTerminalEvent, leaveFullTerminal } = await import("../src/features/session/full-terminal/full-terminal");
 const { guidedScrollController } = await import("../src/features/session/guided/guided-scroll");
-const { releaseBoardScroll } = await import("../src/pages/board/pane-scroll");
 const { renderTerminalShell, disposeTerminalShell } = await import("../qa/terminal-shell");
 const { registerSessionOwnerPreparer, sessionOwnerPreparer } = await import("../src/app/frame");
 const { registerSessionView } = await import("../src/features/session/register");
@@ -140,7 +139,6 @@ async function prepareScene(name: string): Promise<FixtureSession> {
   const shellOnly = isShellOnly(name);
   await act(async () => {
     guidedScrollController.dispose();
-    releaseBoardScroll();
     disposeFullTerminal();
     resetFixtureBaseline(session);
     await applyScene(name, session);

@@ -49,7 +49,7 @@ const MODULES = [
   "../src/features/computers/catalog-store.ts",
   "../src/features/pairing/form-store.ts",
   "../src/features/dashboard/catalog-store.ts",
-  "../src/features/board/layout-store.ts",
+  "../src/features/dashboard/layout-store.ts",
   "../src/features/settings/preferences-store.ts",
   "../src/features/session/session-store.ts",
   "../src/features/session/compose-store.ts",

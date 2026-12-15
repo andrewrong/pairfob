@@ -10,7 +10,7 @@ import {
 } from "../../lib/completion-attention";
 import { noteCompletionAcknowledged } from "../../lib/herd-attention";
 import { batch, createDomain, detach } from "../../shared/model/domain-store";
-import { projectSnapshot } from "../board/layout-store";
+import { projectSnapshot } from "./layout-store";
 import { currentDaemonId, currentDeviceId } from "../computers/catalog-store";
 import { prunePanePins, prunePanePreferences } from "../settings/preferences-store";
 import { openPaneId } from "../session/session-store";
@@ -122,7 +122,7 @@ export function replaceAgentsFromSnapshot(snapshot: SnapshotWire): DashboardAgen
       record.lastHerdSig = herdSignature(projected.agents);
       record.snapshotLoaded = true;
     });
-    projectSnapshot(snapshot, projected.agents);
+    projectSnapshot(snapshot);
     const paneIds = projected.agents.map((agent) => agent.paneId);
     prunePanePreferences(paneIds);
     prunePanePins(paneIds);

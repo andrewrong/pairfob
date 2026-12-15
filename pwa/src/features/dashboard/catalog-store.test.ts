@@ -4,7 +4,7 @@ import type { SnapshotWire } from "../../lib/dashboard";
 
 const { acknowledgePaneCompletion, applySnapshot, dashboardStore, liveAgents, markPaneSubmitted, replaceAgentsFromSnapshot, resetDashboard,
   selectedAgent, setRefreshBusy } = await import("./catalog-store");
-const { boardStore, resetBoardCatalog } = await import("../board/layout-store");
+const { layoutStore, resetLayouts } = await import("./layout-store");
 const { preferencesStore, setPaneTermMode } = await import("../settings/preferences-store");
 const { selectPane, sessionStore, openPaneId } = await import("../session/session-store");
 const { credential, setCredential } = await import("../computers/catalog-store");
@@ -43,15 +43,15 @@ afterEach(() => {
 });
 
 describe("dashboard domain", () => {
-  test("a snapshot projects cards, the board catalog and prunes dead pane choices", () => {
+  test("a snapshot projects cards, the layouts and prunes dead pane choices", () => {
     resetDashboard();
     useTestDaemon();
     setPaneTermMode("gone", "full");
     setPaneTermMode("p1", "agent");
-    const counts = { dashboard: 0, board: 0, preferences: 0 };
+    const counts = { dashboard: 0, layout: 0, preferences: 0 };
     const releases = [
       dashboardStore.subscribe(() => { counts.dashboard += 1; }),
-      boardStore.subscribe(() => { counts.board += 1; }),
+      layoutStore.subscribe(() => { counts.layout += 1; }),
       preferencesStore.subscribe(() => { counts.preferences += 1; }),
     ];
 
@@ -63,13 +63,11 @@ describe("dashboard domain", () => {
     expect(cards[0]?.hasAgent).toBeTrue();
     expect(cards[0]?.status).toBe("working");
     expect(cards[1]?.hasAgent).toBeFalse();
-    expect(boardStore.get().workspaceList.map((space) => space.id)).toEqual(["w1"]);
-    expect(boardStore.get().tabList.map((tab) => tab.id)).toEqual(["t1"]);
-    expect(boardStore.get().boardTabId).toBe("t1");
+    expect(layoutStore.get().lastLayoutSig).toBe("[]");
     expect(preferencesStore.get().paneTermModes).toEqual({ p1: "agent" });
 
     // One snapshot is one publish per domain it touched, not one per field.
-    expect(counts).toEqual({ dashboard: 1, board: 1, preferences: 1 });
+    expect(counts).toEqual({ dashboard: 1, layout: 1, preferences: 1 });
     for (const release of releases) release();
 
     const second = replaceAgentsFromSnapshot(snapshot(["p1"]));
@@ -146,10 +144,9 @@ describe("dashboard domain", () => {
     expect(dashboardStore.get()).toEqual({
       agents: [], runtimeAgentStatuses: {}, completionSeen: {}, lastHerdSig: "", refreshBusy: false, snapshotLoaded: false,
     });
-    // The board catalog is another domain's data: resetting the herd list keeps it.
-    expect(boardStore.get().workspaceList.map((space) => space.id)).toEqual(["w1"]);
-    resetBoardCatalog();
-    expect(boardStore.get().workspaceList).toEqual([]);
-    expect(boardStore.get().boardTabId).toBe("");
+    // The layouts are another domain's data: resetting the herd list keeps them.
+    expect(layoutStore.get().lastLayoutSig).toBe("[]");
+    resetLayouts();
+    expect(layoutStore.get().lastLayoutSig).toBe("");
   });
 });

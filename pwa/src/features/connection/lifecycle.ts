@@ -137,7 +137,6 @@ export function clearLiveConnection(ctx: LifecycleContext, expected: LiveSession
   if (expected && (!daemonId || !ctx.pool.remove(daemonId, expected))) expected.close();
   ctx.retirement.bumpViewIncarnation();
   ctx.retirement.clearAgentTraceCache();
-  ctx.retirement.clearBoardPreviews();
   batch(() => retireLiveDomains());
 }
 
@@ -234,7 +233,6 @@ export async function establish(
   invalidateReads(ctx.ports);
   ctx.retirement.bumpViewIncarnation();
   ctx.retirement.clearAgentTraceCache();
-  ctx.retirement.clearBoardPreviews();
   batch(() => {
     retireLiveDomains();
     setPhase("resuming");

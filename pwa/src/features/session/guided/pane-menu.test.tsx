@@ -41,7 +41,7 @@ import {
 } from "../session-store";
 import { applyCapabilities, setOperationBusy } from "../../operations/capabilities-store";
 import { dashboardStore, replaceAgentsFromSnapshot } from "../../dashboard/catalog-store";
-import { projectSnapshot } from "../../board/layout-store";
+import { projectSnapshot } from "../../dashboard/layout-store";
 import { attachLiveSession } from "../../computers/catalog-store";
 import { openPaneMenu } from "./pane-menu";
 import { ProtocolError } from "../../../lib/protocol/errors";
@@ -365,7 +365,7 @@ test("layout page previews the tab and keeps the daemon edge directions for each
   projectSnapshot({ workspaces: [{ workspace_id: "w1", label: "One", cwd: "/one" }], tabs: [{ tab_id: "t1", workspace_id: "w1", label: "main" }],
     panes, layouts: [{ workspace_id: "w1", tab_id: "t1", zoomed: false, area: { x: 0, y: 0, width: 100, height: 40 },
       panes: [{ pane_id: "p1", focused: true, rect: { x: 0, y: 0, width: 50, height: 40 } },
-        { pane_id: "p2", focused: false, rect: { x: 50, y: 0, width: 50, height: 40 } }] }] } as never, dashboardStore.get().agents as never);
+        { pane_id: "p2", focused: false, rect: { x: 50, y: 0, width: 50, height: 40 } }] }] } as never);
   const calls: Array<Record<string, unknown>> = [];
   attachLiveSession({ isConnected: () => true, resizePane: async (input: Record<string, unknown>) => { calls.push(input); throw new Error("stop"); },
     swapPane: async (input: Record<string, unknown>) => { calls.push(input); throw new Error("stop"); } } as never);
@@ -398,7 +398,7 @@ test("a single-cell tab shows the preview and says so", () => {
   applyCapabilities({ ...NO_OPERATION_CAPABILITIES, resize_pane: true }, []);
   projectSnapshot({ workspaces: [{ workspace_id: "w1", label: "One", cwd: "/one" }], tabs: [{ tab_id: "t1", workspace_id: "w1", label: "main" }],
     panes: [card("p1")], layouts: [{ workspace_id: "w1", tab_id: "t1", zoomed: false, area: { x: 0, y: 0, width: 100, height: 40 },
-      panes: [{ pane_id: "p1", focused: true, rect: { x: 0, y: 0, width: 100, height: 40 } }] }] } as never, dashboardStore.get().agents as never);
+      panes: [{ pane_id: "p1", focused: true, rect: { x: 0, y: 0, width: 100, height: 40 } }] }] } as never);
   act(openPaneMenu);
   act(() => pageRow(t("pm.layout")).click());
   expect(document.querySelector(".pane-layout-single")?.textContent).toBe(t("pm.single"));

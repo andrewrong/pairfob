@@ -1,4 +1,3 @@
-import { boardReturn } from "../../board/layout-store";
 import { liveSession } from "../../computers/catalog-store";
 import { phase } from "../../connection/connection-store";
 import { currentScreen } from "../../../app/navigation-store";
@@ -24,7 +23,6 @@ type Swipe = {
   session: ReturnType<typeof liveSession>;
   paneId: string;
   incarnation: number;
-  boardReturn: boolean;
   touchId: number;
   startX: number;
   startY: number;
@@ -51,7 +49,7 @@ export function initSwipeBack(goBack: () => void): () => void {
   let retired = false;
   const current = (owner: Swipe) => !retired && phase() === "live" && currentScreen() === "pane"
     && !isDesk() && liveSession() === owner.session && openPaneId() === owner.paneId
-    && currentViewIncarnation() === owner.incarnation && boardReturn() === owner.boardReturn
+    && currentViewIncarnation() === owner.incarnation
     && owner.root.isConnected && app.querySelector(".pane-root") === owner.root;
 
   const restoreRoot = (owner: Swipe) => {
@@ -98,7 +96,7 @@ export function initSwipeBack(goBack: () => void): () => void {
     const root = app.querySelector<HTMLElement>(".pane-root");
     if (!root) return;
     swipe = { root, session: liveSession(), paneId: openPaneId(), incarnation: currentViewIncarnation(),
-      boardReturn: boardReturn(), touchId: touch.identifier, startX: touch.clientX, startY: touch.clientY,
+      touchId: touch.identifier, startX: touch.clientX, startY: touch.clientY,
       dx: 0, tracking: true, engaged: false, transform: root.style.transform, appliedTransform: root.style.transform,
       under: null, timers: new Set() };
     root.classList.add("edge-armed");
@@ -118,7 +116,7 @@ export function initSwipeBack(goBack: () => void): () => void {
       if (nx <= 0) { clear(); return; }
       owner.engaged = true;
       owner.root.classList.add("dragging");
-      if (!boardReturn() && !prefersReducedMotion()) {
+      if (!prefersReducedMotion()) {
         owner.under = mountPaneUnderlay(app, `translateX(-${UNDER_SHIFT}%) scale(${UNDER_SCALE})`);
       }
     }

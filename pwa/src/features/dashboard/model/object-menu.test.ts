@@ -22,12 +22,12 @@ describe("pane object menu model", () => {
   test("the base card menu keeps its order, facts and title", () => {
     const model = paneMenuModel({ agent: agent("p2"), ...plain });
     expect(model.title).toBe("Target");
-    expect(kinds(model.items)).toEqual(["pin", "openBoard", "renamePane", "closePane", "renameWorkspace", "closeWorkspace"]);
+    expect(kinds(model.items)).toEqual(["pin", "renamePane", "closePane", "renameWorkspace", "closeWorkspace"]);
     expect(model.items.map((item) => item.label)).toEqual([
-      t("menu.pin"), t("menu.board"), t("menu.renamePane"), t("op.closePane"),
+      t("menu.pin"), t("menu.renamePane"), t("op.closePane"),
       t("menu.renameWorkspace"), t("op.closeWorkspace"),
     ]);
-    expect(model.items.map((item) => item.danger === true)).toEqual([false, false, false, true, false, true]);
+    expect(model.items.map((item) => item.danger === true)).toEqual([false, false, true, false, true]);
     expect(model.facts.map((row) => row.key)).toContain(t("detail.path"));
     expect(model.facts.find((row) => row.kind === "path")?.value).toBe("/two/project");
   });
@@ -38,7 +38,7 @@ describe("pane object menu model", () => {
 
   test("create_tab adds the beside-tab entry only for a card with a workspace", () => {
     expect(kinds(paneMenuModel({ agent: agent("p2"), ...plain, createTab: true }).items))
-      .toEqual(["pin", "newTabBeside", "openBoard", "renamePane", "closePane", "renameWorkspace", "closeWorkspace"]);
+      .toEqual(["pin", "newTabBeside", "renamePane", "closePane", "renameWorkspace", "closeWorkspace"]);
     const homeless = paneMenuModel({ agent: agent("p2", { workspaceId: "", workspaceLabel: "" }), ...plain, createTab: true });
     expect(kinds(homeless.items)).toEqual(["pin", "renamePane", "closePane"]);
   });
@@ -62,7 +62,7 @@ describe("pane object menu model", () => {
 
   test("workspace grouping moves parent management to the heading menu", () => {
     const grouped = paneMenuModel({ agent: agent("p2"), agents: [agent("p2")], listGroup: "space", pinned: false, createTab: false });
-    expect(kinds(grouped.items)).toEqual(["pin", "openBoard", "renamePane", "closePane"]);
+    expect(kinds(grouped.items)).toEqual(["pin", "renamePane", "closePane"]);
     expect(grouped.title).toBe("Target");
   });
 
@@ -84,14 +84,13 @@ describe("workspace object menu model", () => {
     expect(workspaceMenuModel({ agent: agent("p2", { workspaceId: "" }), createTab: true })).toBeNull();
   });
 
-  test("the heading menu opens the board, renames and closes, with new tab first when advertised", () => {
+  test("the heading menu renames and closes, with new tab first when advertised", () => {
     expect(kinds(workspaceMenuModel({ agent: agent("p2"), createTab: false })!.items))
-      .toEqual(["openBoard", "renameWorkspace", "closeWorkspace"]);
+      .toEqual(["renameWorkspace", "closeWorkspace"]);
     const advertised = workspaceMenuModel({ agent: agent("p2"), createTab: true })!;
-    expect(kinds(advertised.items)).toEqual(["newTabInWorkspace", "openBoard", "renameWorkspace", "closeWorkspace"]);
+    expect(kinds(advertised.items)).toEqual(["newTabInWorkspace", "renameWorkspace", "closeWorkspace"]);
     expect(advertised.items[0].label).toBe(t("menu.newTabInWorkspace"));
-    expect(advertised.items[1].label).toBe(t("menu.openInBoard"));
-    expect(advertised.items[3].danger).toBe(true);
+    expect(advertised.items[2].danger).toBe(true);
     expect(advertised.title).toBe("Two");
     expect(advertised.facts).toEqual([]);
   });

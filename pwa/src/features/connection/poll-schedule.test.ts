@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   AGENT_TRACE_IDLE_MS,
-	BOARD_PREVIEW_FALLBACK_MS,
   PANE_READ_FALLBACK_MS,
   PANE_STATUS_FLOOR_MS,
   SNAPSHOT_FALLBACK_MS,
@@ -24,12 +23,6 @@ describe("refresh contract constants", () => {
     expect(pollingSrc).toContain("callbacks.canReadPane() ? callbacks.paneDelayMs() : PANE_TIMER_IDLE_MS");
     expect(liveSrc).not.toContain("setInterval(");
     expect(pollingSrc).not.toContain("stablePaneReads");
-  });
-
-  test("the board screen polls pane.read into cell previews", () => {
-    const canRead = liveSrc.slice(liveSrc.indexOf("canReadPane:"), liveSrc.indexOf("paneDelayMs:"));
-    expect(canRead).toContain('currentScreen() === "board"');
-    expect(liveSrc).toContain("refreshBoardPreviews");
   });
 
   test("foreground recovery waits for the authoritative snapshot before reading the pane tail", () => {
@@ -59,7 +52,6 @@ describe("pane polling policy", () => {
     expect(panePollDelayMs(true, true)).toBe(PANE_READ_FALLBACK_MS);
     expect(panePollDelayMs(true, false)).toBe(AGENT_TRACE_IDLE_MS);
     expect(panePollDelayMs(false, false)).toBe(PANE_READ_FALLBACK_MS);
-		expect(panePollDelayMs(false, false, true)).toBe(BOARD_PREVIEW_FALLBACK_MS);
     expect(AGENT_TRACE_IDLE_MS).toBeLessThan(SNAPSHOT_FALLBACK_MS);
   });
 });
@@ -89,7 +81,7 @@ describe("pane changes pull agent status forward", () => {
 
 describe("poke refresh router", () => {
   const rows: Array<{
-    screen: "home" | "pane" | "workspace" | "settings" | "computers" | "board";
+    screen: "home" | "pane" | "workspace" | "settings" | "computers";
     openPaneId: string;
     pokePaneId?: string;
     want: "snapshot" | "paneread" | "ignore";
@@ -99,8 +91,6 @@ describe("poke refresh router", () => {
     { screen: "settings", openPaneId: "p1", pokePaneId: "p1", want: "snapshot" },
     { screen: "workspace", openPaneId: "p1", pokePaneId: "p1", want: "snapshot" },
     { screen: "computers", openPaneId: "p1", pokePaneId: "p1", want: "snapshot" },
-    { screen: "board", openPaneId: "p1", pokePaneId: "p1", want: "snapshot" },
-    { screen: "board", openPaneId: "", pokePaneId: "p2", want: "snapshot" },
     { screen: "pane", openPaneId: "p1", pokePaneId: "p1", want: "paneread" },
     { screen: "pane", openPaneId: "p1", pokePaneId: "p2", want: "ignore" },
     { screen: "pane", openPaneId: "p1", want: "ignore" },
@@ -117,7 +107,6 @@ describe("poke refresh router", () => {
     expect(pokeRefreshAction("pane", "p1", "p1", "agent_trace")).toBe("trace");
     expect(pokeRefreshAction("pane", "p1", "p2", "agent_trace")).toBe("ignore");
     expect(pokeRefreshAction("home", "p1", "p1", "agent_trace")).toBe("ignore");
-    expect(pokeRefreshAction("board", "", "p1", "agent_trace")).toBe("ignore");
   });
 
   test("Herdr availability transitions refresh configuration before screen data", async () => {
@@ -141,15 +130,14 @@ test("explicit agent status hints refresh the snapshot even for a different pane
 describe("pane poll backoff", () => {
   test("backs off an unchanged pane", () => {
     // covers: A1
-    const delays = [0, 1, 2, 3, 5, 6, 7, 100].map((n) => panePollDelayMs(false, false, false, n));
+    const delays = [0, 1, 2, 3, 5, 6, 7, 100].map((n) => panePollDelayMs(false, false, n));
     expect(delays).toEqual([1_500, 1_500, 1_500, 3_000, 3_000, 6_000, 6_000, 6_000]);
   });
 
   test("working agent never backs off", () => {
     // covers: A2
-    expect(panePollDelayMs(true, true, false, 50)).toBe(1_500);
-    expect(panePollDelayMs(false, true, false, 50)).toBe(1_500);
-    expect(panePollDelayMs(true, false, false, 50)).toBe(10_000);
-    expect(panePollDelayMs(false, false, true, 50)).toBe(15_000);
+    expect(panePollDelayMs(true, true, 50)).toBe(1_500);
+    expect(panePollDelayMs(false, true, 50)).toBe(1_500);
+    expect(panePollDelayMs(true, false, 50)).toBe(10_000);
   });
 });

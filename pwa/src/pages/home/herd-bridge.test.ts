@@ -22,7 +22,6 @@ import {
   setListGroupCollapsed,
 } from "../../features/settings/preferences-store";
 import { applyCapabilities as setCapabilities, setOperationBusy } from "../../features/operations/capabilities-store";
-import { boardReturn } from "../../features/board/layout-store";
 import { appHost, registerAppHost, releaseAppHost, type AppHost } from "../../app/host";
 import { currentScreen, setScreen } from "../../app/navigation-store";
 import { selectPane } from "../../features/session/session-store";
@@ -371,7 +370,7 @@ describe("herd action ports", () => {
     expect(ports.canOpenMenu()).toBe(false);
   });
 
-  test("the group port is the bridge toggle, and the board port navigates", () => {
+  test("the group port is the bridge toggle", () => {
     const ports = herdActionPorts();
     seed([seedAgent("p1", "alpha")]);
     setListGroup("space");
@@ -385,10 +384,5 @@ describe("herd action ports", () => {
     } finally {
       restoreHost();
     }
-    // The port is fire-and-forget; the later board navigation is an intentional
-    // navigation outside the zero window, and the board is already up.
-    ports.openBoard();
-    expect(currentScreen()).toBe("board");
-    expect(boardReturn()).toBe(false);
   });
 });

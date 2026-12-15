@@ -216,7 +216,7 @@ describe("architecture layer boundaries", () => {
     const DOMAIN_OWNERS = new Set([
       "features/connection/connection-store", "features/connection/runtime-store",
       "features/computers/catalog-store", "features/pairing/form-store",
-      "features/dashboard/catalog-store", "features/board/layout-store",
+      "features/dashboard/catalog-store", "features/dashboard/layout-store",
       "features/settings/preferences-store", "features/session/session-store",
       "features/session/compose-store", "features/session/chat/trace-store",
       "features/operations/capabilities-store", "app/navigation-store", "app/notices-store",

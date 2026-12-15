@@ -167,7 +167,6 @@ export type HerdViewModel = {
   create: { label: string; aria: string; disabled: boolean } | null;
   /** Desktop rail links; the phone reaches these through the tab bar. */
   computers: { label: string } | null;
-  board: { label: string };
   settings: { label: string };
 };
 
@@ -424,7 +423,6 @@ export function buildHerdViewModel(input: HerdModelInput): HerdViewModel {
         }
       : null,
     computers: input.computerCount > 1 ? { label: t("home.computers") } : null,
-    board: { label: t("home.board") },
     settings: { label: t("home.settings") },
   };
 }

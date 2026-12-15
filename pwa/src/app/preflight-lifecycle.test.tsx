@@ -23,7 +23,7 @@ const { replaceAgentsFromSnapshot, resetDashboard } = await import("../features/
 const { resetPaneView, selectPane, openPaneId } = await import("../features/session/session-store");
 const { setComposeDraft, composeDraft } = await import("../features/session/compose-store");
 const { setDefaultTermMode } = await import("../features/settings/preferences-store");
-const { setBoardReturn, resetBoardCatalog } = await import("../features/board/layout-store");
+const { resetLayouts } = await import("../features/dashboard/layout-store");
 const { clearNotice, visibleNotice, noticesStore } = await import("./notices-store");
 const { setOperationBusy } = await import("../features/operations/capabilities-store");
 
@@ -75,7 +75,6 @@ function boot(live: ProbeSession = session(), draft = ""): ProbeSession {
     });
     setComposeDraft(draft);
     setDefaultTermMode("guided");
-    setBoardReturn(false);
     applyCapabilities({ ...NO_OPERATION_CAPABILITIES, create_tab: true, list_worktrees: true, open_worktree: true }, []);
   });
   bumpViewIncarnation();
@@ -109,7 +108,7 @@ afterEach(async () => {
     unmountTestApp();
     attachLiveSession(null);
     resetDashboard();
-    resetBoardCatalog();
+    resetLayouts();
     clearNotice();
     setOperationBusy(false);
     setComposeDraft("");

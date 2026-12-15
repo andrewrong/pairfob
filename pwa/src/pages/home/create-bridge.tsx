@@ -14,7 +14,6 @@ import { capabilityEnabled, advertisedAgentKinds } from "../../features/operatio
 import { computersStore, liveSession } from "../../features/computers/catalog-store";
 import { liveAgents, selectedAgent } from "../../features/dashboard/catalog-store";
 import { runtimeStore } from "../../features/connection/runtime-store";
-import { boardStore } from "../../features/board/layout-store";
 import { paneActivated } from "../../features/settings/preferences-store";
 import { createSelectedTab, createWorktreeFrom, startNewConversation } from "../../features/operations/controller";
 import { loadCreateMemory, rememberCreate } from "../../features/operations/create-memory";
@@ -25,7 +24,6 @@ import type { DashboardAgentCard } from "../../lib/dashboard";
 import { t } from "../../lib/i18n";
 import { MenuChoice, showActionSheet } from "../../shared/ui/overlay";
 import { AgentAvatar } from "../../shared/ui/primitives";
-import { currentScreen } from "../../app/navigation-store";
 
 type Anchors = Map<string, DashboardAgentCard>;
 
@@ -53,9 +51,8 @@ function workspaceChoices(first: string | undefined): { options: CreateWorkspace
   };
 }
 
-/** The workspace the reader is looking at: the board's, else the open pane's. */
+/** The workspace the reader is looking at: the open pane's. */
 function contextWorkspace(): string | undefined {
-  if (currentScreen() === "board") return boardStore.get().boardWorkspaceId || undefined;
   return selectedAgent()?.workspaceId || undefined;
 }
 

@@ -73,16 +73,10 @@ export function readSplitPane(data: FormData, agentKinds: string[]): FormResult<
   return accepted({ direction, ratio: 0.5, ...(cwd ? { cwd } : {}), ...(kind.value ? { agent_kind: kind.value } : {}) });
 }
 
-export function askSplitPane(agentKinds: string[], defaultCwd = "", target?: { direction: SplitDirection; title: string }): Promise<Omit<SplitPaneInput, "pane_id"> | null> {
-  return formDialog(t("form.split"), t(target ? "boardMenu.createSplit" : "form.splitAction"), <SplitPaneFields
-    agentKinds={agentKinds} defaultCwd={defaultCwd} hint={t(target ? "boardMenu.splitHint" : "form.splitHint")}
-    direction={target ? <>
-      <p>{t("boardMenu.splitTarget", { title: target.title })}</p>
-      <div className={`board-split-preview ${target.direction}`} aria-label={t(target.direction === "right" ? "boardMenu.right" : "boardMenu.down")}>
-        <span>{target.title}</span><span>{t("boardMenu.newPane")}</span>
-      </div>
-      <input type="hidden" name="direction" value={target.direction} />
-    </> : <OperationSelect label={t("form.place")} name="direction" choices={[
+export function askSplitPane(agentKinds: string[], defaultCwd = ""): Promise<Omit<SplitPaneInput, "pane_id"> | null> {
+  return formDialog(t("form.split"), t("form.splitAction"), <SplitPaneFields
+    agentKinds={agentKinds} defaultCwd={defaultCwd} hint={t("form.splitHint")}
+    direction={<OperationSelect label={t("form.place")} name="direction" choices={[
       { value: "right", label: t("form.splitRight") }, { value: "down", label: t("form.splitDown") },
     ]} />} />, data => readSplitPane(data, agentKinds));
 }

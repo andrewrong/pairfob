@@ -21,7 +21,6 @@ const { hasPendingComposition, publishAllDomains } = await import("./domain-publ
 const { attachLiveSession, setCredential, setComputers, setAddingComputer } = await import("../features/computers/catalog-store");
 const { replaceAgentsFromSnapshot } = await import("../features/dashboard/catalog-store");
 const { clearNotice } = await import("./notices-store");
-const { setBoardReturn } = await import("../features/board/layout-store");
 const { setOperationBusy } = await import("../features/operations/capabilities-store");
 const { clearShell } = await import("./shell");
 const { startApplication, stopApplication, applicationIsRunning } = await import("./bootstrap");
@@ -68,7 +67,6 @@ function resetOwnershipBaseline(): void {
   clearNotice();
   setListGroup("flat");
   setListGroupCollapsed({});
-  setBoardReturn(false);
   setNetworkOnline(true);
   setTermSelect(false);
 }

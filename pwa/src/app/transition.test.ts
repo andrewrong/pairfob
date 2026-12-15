@@ -18,13 +18,11 @@ afterEach(() => {
 describe("screen transitions", () => {
   test("depth decides the direction, and a sideways move only fades", () => {
     expect(transitionFor("home", "pane")).toBe("push");
-    expect(transitionFor("board", "pane")).toBe("push");
     expect(transitionFor("pane", "workspace")).toBe("push");
     expect(transitionFor("pane", "home")).toBe("pop");
     expect(transitionFor("workspace", "pane")).toBe("pop");
     expect(transitionFor("home", "settings")).toBe("fade");
     expect(transitionFor("settings", "computers")).toBe("fade");
-    expect(transitionFor("home", "board")).toBe("fade");
     expect(transitionFor("home", "home")).toBe("none");
   });
 

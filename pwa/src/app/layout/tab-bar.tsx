@@ -1,38 +1,33 @@
-import { LayoutDashboard, MessageSquare, Settings } from "lucide-react";
+import { MessageSquare, Settings } from "lucide-react";
 import { t } from "../../lib/i18n";
 import { prefersReducedMotion } from "../../shared/ui/dom/motion";
 import { openSettings } from "../../features/settings/actions";
 import { setSettingsSection } from "../../features/settings/settings-section";
-import { leaveBoardForTab, openBoard } from "../../pages/board/board-bridge";
 import { useHerdAttentionCount } from "../../pages/home";
 import { commitView } from "../host";
 import { currentScreen, goToScreen } from "../navigation-store";
 import type { LayoutMode } from "../layout";
 
-export type TabId = "sessions" | "board" | "settings";
+export type TabId = "sessions" | "settings";
 
 function activeTab(mode: LayoutMode): TabId {
-  return mode === "board" ? "board" : mode === "settings" ? "settings" : "sessions";
+  return mode === "settings" ? "settings" : "sessions";
 }
 
 /**
- * Move between the three phone tab roots. They sit at the same navigation
- * depth, so the move cross-fades; leaving the board first releases its scroll
- * ownership. Tapping the active Sessions tab returns the list to its top.
+ * Move between the two phone tab roots. They sit at the same navigation
+ * depth, so the move cross-fades; tapping the active Sessions tab returns the list to its top.
  */
 export function switchTab(target: TabId): void {
   const from = currentScreen();
-  const fromTab: TabId = from === "board" ? "board" : from === "settings" ? "settings" : "sessions";
+  const fromTab: TabId = from === "settings" ? "settings" : "sessions";
   if (fromTab === target) {
     // The phone list scrolls the window; a second tap on its tab returns to the top.
     if (target === "sessions") window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
     return;
   }
-  if (from === "board") leaveBoardForTab();
   if (from === "settings") setSettingsSection("overview");
-  if (target === "board") {
-    void openBoard();
-  } else if (target === "settings") {
+  if (target === "settings") {
     openSettings();
   } else {
     goToScreen("home");
@@ -41,9 +36,9 @@ export function switchTab(target: TabId): void {
 }
 
 /**
- * Phone bottom navigation: Sessions / Board / Settings. Desktop keeps the rail.
+ * Phone bottom navigation: Sessions / Settings. Desktop keeps the rail.
  * While the phone is still booting or reconnecting the bar is already in place,
- * but only Sessions is reachable: there is no board or session state to show.
+ * but only Sessions is reachable: there is no session state to show.
  */
 export function TabBar({ mode }: { mode: LayoutMode }) {
   const active = activeTab(mode);
@@ -56,7 +51,6 @@ export function TabBar({ mode }: { mode: LayoutMode }) {
     { id: "sessions", label: t("tabs.sessions"), icon: MessageSquare,
       badge: count > 0 ? String(count) : undefined,
       aria: count > 0 ? t("tabs.attentionAria", { count: String(count) }) : undefined },
-    { id: "board", label: t("tabs.board"), icon: LayoutDashboard },
     { id: "settings", label: t("tabs.settings"), icon: Settings },
   ];
   return (

@@ -69,7 +69,6 @@ const actions: HerdActions = {
   openWorkspaceMenu: (card) => calls.push(`workspaceMenu:${card?.paneId ?? "none"}`),
   toggleGroup: (groupId, groupIds) => calls.push(`toggle:${groupId}:${groupIds.join(",")}`),
   createConversation: () => calls.push("create"),
-  openBoard: () => calls.push("board"),
   openSettings: () => calls.push("settings"),
   openComputers: () => calls.push("computers"),
   runEmptyAction: (kind) => calls.push(`empty:${kind}`),
@@ -259,12 +258,11 @@ describe("herd screen presentation", () => {
     const links = () => [...app().querySelectorAll<HTMLButtonElement>(".topbar-actions .text-link")];
     act(() => links()[0].click());
     act(() => links()[1].click());
-    act(() => links()[2].click());
-    expect(calls).toEqual(["create", "computers", "board", "settings"]);
+    expect(calls).toEqual(["create", "computers", "settings"]);
     calls = [];
     paint(model({ createConversation: false, computerCount: 1, operationBusy: true }), "rail");
     expect(app().querySelector(".topbar-create")).toBeNull();
-    expect([...app().querySelectorAll(".topbar-actions button")]).toHaveLength(2);
+    expect([...app().querySelectorAll(".topbar-actions button")]).toHaveLength(1);
   });
 
   test("the needs-you strip lists waiting rows first and opens a pane directly", () => {

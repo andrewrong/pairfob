@@ -1,5 +1,5 @@
 /**
- * Layer boundaries for the dashboard and board slice.
+ * Layer boundaries for the dashboard slice.
  *
  * The point of the split is that presentation and pure models cannot reach the
  * global application record: only a page bridge may. These rules pin that, and
@@ -15,18 +15,15 @@ import { preProcessFile } from "typescript";
 
 const srcRoot = fileURLToPath(new URL("..", import.meta.url));
 
-const FEATURE_DIRS = ["features/dashboard", "features/board", "features/connection"];
+const FEATURE_DIRS = ["features/dashboard", "features/connection"];
 
 /**
  * Owned page modules, listed explicitly. `pages/` is shared ground — other
  * authors add their own routes there — so this guard scans exactly the dashboard
- * and board routes plus the two page helpers they share, and fails if one is
+ * route plus the page helper it shares, and fails if one is
  * renamed instead of silently passing on somebody else's files.
  */
 const PAGE_MODULES = [
-  "pages/board/board-bridge.ts",
-  "pages/board/index.tsx",
-  "pages/board/pane-scroll.ts",
   "pages/domain-updates.ts",
   "pages/home/herd-bridge.ts",
   "pages/home/index.tsx",
@@ -35,14 +32,6 @@ const PAGE_MODULES = [
 
 /** Global record + repaint loop. Nothing below a page bridge may import these. */
 const GLOBAL_RECORD = new Set(["state.ts", "paint.ts"]);
-
-/**
- * The page bridge that performs a real navigation. Entering and leaving the
- * board changes `#app` classes, the document scroll lock and the terminal CSS
- * variables, so it commits the arriving shell synchronously through the existing
- * controller boundary `app/host.commitView` — never the legacy paint loop.
- */
-const NAV_COMMIT_SEAM = "pages/board/board-bridge.ts";
 
 /**
  * The only legacy `ui/` edges left in this slice: the connected chrome that has
@@ -112,13 +101,13 @@ function modelModules(): string[] {
   });
 }
 
-describe("dashboard and board layer boundaries", () => {
+describe("dashboard layer boundaries", () => {
   test("every owned module was scanned, so the rules cannot silently pass on nothing", () => {
     const features = productionModules(FEATURE_DIRS);
     const pages = ownedPageModules();
     expect(features.length).toBeGreaterThan(12);
     expect(pages).toHaveLength(PAGE_MODULES.length);
-    expect(modelModules().length).toBeGreaterThan(4);
+    expect(modelModules().length).toBeGreaterThan(2);
     expect(pages.map(relative)).toEqual([...PAGE_MODULES].sort());
   });
 
@@ -131,7 +120,7 @@ describe("dashboard and board layer boundaries", () => {
     expect(offenders).toEqual([]);
   });
 
-  test("no module reads the legacy record or repaint loop; board navigation uses the host commit", () => {
+  test("no module reads the legacy record or repaint loop", () => {
     const seams: string[] = [];
     for (const file of [...productionModules(FEATURE_DIRS), ...ownedPageModules()]) {
       for (const target of localImports(file)) {
@@ -142,10 +131,7 @@ describe("dashboard and board layer boundaries", () => {
     // The bridges publish through domains and the App commit pipeline; nothing in
     // this slice asks the legacy paint loop for a repaint any more.
     expect(seams).toEqual([]);
-    // Entering and leaving the board still needs the arriving shell synchronously;
-    // that goes through the approved controller commit boundary.
-    expect(localImports(resolve(srcRoot, NAV_COMMIT_SEAM))).toContain("app/host.ts");
-    for (const route of ["pages/home/index.tsx", "pages/board/index.tsx"]) {
+    for (const route of ["pages/home/index.tsx"]) {
       expect(localImports(resolve(srcRoot, route)).filter((target) => GLOBAL_RECORD.has(target))).toEqual([]);
     }
   });

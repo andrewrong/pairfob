@@ -16,7 +16,6 @@ export type LayoutMode =
   | "connect"
   | "pick"
   | "workspace"
-  | "board"
   | "full-terminal"
   | "desk"
   | "settings"
@@ -52,10 +51,9 @@ export type ShellFlags = {
   session: boolean;
   desk: boolean;
   workspace: boolean;
-  board: boolean;
   /** The desktop splash while booting; the phone boots inside the list frame. */
   booting: boolean;
-  /** Phone tab roots (home / board / settings) carry the bottom tab bar. */
+  /** Phone tab roots (home / settings) carry the bottom tab bar. */
   tabs: boolean;
   /** The pick phase renders the single-computer "cannot reach" page in the list frame. */
   unreachable: boolean;
@@ -79,8 +77,7 @@ export function computeLayout(input: LayoutInput): LayoutDescriptor {
   const live = input.phase === "live";
   const booting = input.phase === "boot" || input.phase === "resuming";
   const workspace = live && input.screen === "workspace";
-  const board = live && input.screen === "board";
-  const desk = live && input.desk && !input.fullTerminal && !workspace && !board;
+  const desk = live && input.desk && !input.fullTerminal && !workspace;
   const session = live && input.screen === "pane" && (!desk || input.fullTerminal);
   const deskPage: DeskPage = desk && (input.screen === "settings"
     || input.screen === "computers") ? input.screen : null;
@@ -93,12 +90,11 @@ export function computeLayout(input: LayoutInput): LayoutDescriptor {
   const splash = booting && input.desk;
   const unreachable = input.phase === "pick" && input.unreachable === true && !input.desk;
   const tabs = (booting && !input.desk) || unreachable || (live && !input.desk && !input.fullTerminal
-    && (input.screen === "home" || input.screen === "board" || input.screen === "settings"));
+    && (input.screen === "home" || input.screen === "settings"));
   const mode: LayoutMode = booting ? "boot"
     : input.phase === "connect" || input.phase === "pairing" ? "connect"
     : input.phase === "pick" ? "pick"
     : workspace ? "workspace"
-    : board ? "board"
     : live && input.fullTerminal ? "full-terminal"
     : desk ? "desk"
     : input.screen === "settings" ? "settings"
@@ -110,8 +106,8 @@ export function computeLayout(input: LayoutInput): LayoutDescriptor {
     mode,
     deskPage,
     deskChild,
-    shell: { session, desk, workspace, board, booting: splash, tabs, unreachable },
-    lockScroll: session || desk || workspace || board || splash,
+    shell: { session, desk, workspace, booting: splash, tabs, unreachable },
+    lockScroll: session || desk || workspace || splash,
     termFontPx: input.termFontPx,
     termLineHeightPx: termLineHeightPx(input.termFontPx),
     operationBusy: input.operationBusy,
@@ -133,7 +129,6 @@ export function layoutsEqual(left: LayoutDescriptor | null | undefined, right: L
     && left.shell.session === right.shell.session
     && left.shell.desk === right.shell.desk
     && left.shell.workspace === right.shell.workspace
-    && left.shell.board === right.shell.board
     && left.shell.booting === right.shell.booting
     && left.shell.tabs === right.shell.tabs
     && left.shell.unreachable === right.shell.unreachable;

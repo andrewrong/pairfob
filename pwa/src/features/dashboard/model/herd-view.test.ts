@@ -195,11 +195,10 @@ describe("herd chrome gates", () => {
     expect(buildHerdViewModel(input({ createConversation: true, connected: false })).create?.disabled).toBe(true);
   });
 
-  test("the computers link needs a second computer; board and settings are always there", () => {
+  test("the computers link needs a second computer; settings is always there", () => {
     expect(buildHerdViewModel(input()).computers).toBeNull();
     expect(buildHerdViewModel(input({ computerCount: 2 })).computers).toEqual({ label: t("home.computers") });
     const view = buildHerdViewModel(input());
-    expect(view.board).toEqual({ label: t("home.board") });
     expect(view.settings).toEqual({ label: t("home.settings") });
   });
 

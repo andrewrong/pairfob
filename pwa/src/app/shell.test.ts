@@ -61,18 +61,13 @@ describe("shell ownership", () => {
     expect(appRoot().getAttribute("aria-busy")).toBe("false");
   });
 
-  test("the desk and board shells are mutually exclusive with the phone session", () => {
+  test("the desk shell is mutually exclusive with the phone session", () => {
     applyShell(layout({ desk: true, screen: "home", hasSelectedPane: false }));
     expect(appRoot().classList.contains("desk")).toBeTrue();
     expect(appRoot().classList.contains("session")).toBeFalse();
 
-    applyShell(layout({ screen: "board" }));
-    expect(appRoot().classList.contains("board")).toBeTrue();
-    expect(appRoot().classList.contains("desk")).toBeFalse();
-
     applyShell(layout({ phase: "boot", screen: "home", desk: true }));
     expect(appRoot().classList.contains("boot-screen")).toBeTrue();
-    expect(appRoot().classList.contains("board")).toBeFalse();
     expect(document.body.classList.contains("lock")).toBeTrue();
 
     // The phone boots inside the list frame instead of the splash.

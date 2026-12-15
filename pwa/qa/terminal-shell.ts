@@ -3,7 +3,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { applyShell } from "../src/app/shell";
 import { currentLayout } from "../src/app/layout-input";
 import { appRoot } from "../src/app/dom-root";
-import { releaseBoardScroll } from "../src/pages/board/pane-scroll";
 import { canInterruptAgent } from "../src/features/connection/runtime-status";
 import { agentTitle } from "../src/lib/dashboard";
 import { t } from "../src/lib/i18n";
@@ -39,7 +38,6 @@ export function terminalShellActive(): boolean {
 }
 
 export function renderTerminalShell(error: boolean): void {
-  releaseBoardScroll();
   // Compose the shell the real App would apply for a live full-terminal page.
   applyShell(currentLayout());
   // Bind the production session owner exactly as the screen's paint path does.

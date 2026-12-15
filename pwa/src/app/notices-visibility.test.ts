@@ -50,7 +50,7 @@ describe("visible notice subscription", () => {
   test("every dimension of the scope can retire a notice on its own", () => {
     const moves: Array<[string, () => void]> = [
       ["phase", () => setPhase("connect")],
-      ["screen", () => goToScreen("board")],
+      ["screen", () => goToScreen("settings")],
       ["daemon", () => setCredential(credential("daemon_2"))],
       ["pane", () => selectPane("pane_2")],
     ];

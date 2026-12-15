@@ -69,7 +69,6 @@ export const enShell: Record<keyof typeof zhShell, string> = {
   "unreach.autoRetry": "Retrying in {n}s",
   "unreach.add": "Add another computer",
   "unreach.forget": "Forget this computer",
-  "menu.openInBoard": "Open in Board",
   "host.details": "Connection details",
   "host.add": "Add a computer",
   "host.current": "Current",
@@ -156,8 +155,5 @@ export const enShell: Record<keyof typeof zhShell, string> = {
   "create.quickMore": "New…",
   "create.pathPlaceholder": "~/projects/my-app",
   "create.pinnedGroupEmpty": "No pinned agents yet.",
-  "board.zoomGroup": "Zoom",
-  "board.tabWaiting": "a session is waiting",
-  "board.tabDone": "a session just finished",
   "list.needsYouTitle": "Needs you",
 };

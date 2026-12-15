@@ -22,13 +22,12 @@ const OWNERS: Record<string, readonly string[]> = {
   "features/computers/catalog-store": [],
   "features/pairing/form-store": [],
   "features/dashboard/catalog-store": [
-    "features/board/layout-store",
     "features/computers/catalog-store",
+    "features/dashboard/layout-store",
     "features/session/session-store",
     "features/settings/preferences-store",
   ],
-  "features/board/layout-store": [],
-  "features/board/interaction-store": [],
+  "features/dashboard/layout-store": [],
   "features/settings/preferences-store": ["features/computers/catalog-store"],
   "features/session/session-store": [
     "features/session/chat/trace-store",
@@ -41,7 +40,7 @@ const OWNERS: Record<string, readonly string[]> = {
   "features/session/attachments/attachments-store": [],
   "features/operations/capabilities-store": [],
   // App-owned coordination domains.
-  "app/navigation-store": ["features/board/layout-store"],
+  "app/navigation-store": [],
   "app/notices-store": [
     "app/navigation-store",
     "features/computers/catalog-store",
@@ -89,7 +88,7 @@ function reactSpecs(id: string): string[] {
 
 describe("domain owner manifest", () => {
   test("every declared owner exists and is one exact module", () => {
-    expect(OWNER_IDS).toHaveLength(15);
+    expect(OWNER_IDS).toHaveLength(14);
     for (const id of OWNER_IDS) {
       readFileSync(resolve(sourceRoot, `${id}.ts`)); // a renamed owner must fail
       expect(id).toMatch(/-(store)$|^app\/(navigation|notices)-store$/);
@@ -119,7 +118,6 @@ describe("domain owner manifest", () => {
           dep.startsWith(LIB) ||
           dep === PURE_FEATURE_MODELS[id] ||
           INTERNAL_PARTS[id]?.includes(dep) ||
-          dep === "features/board/model/snapshot-state" ||
           (isAppOwner && dep === "app/transition");
         expect(ok, `${id} -> ${dep}`).toBe(true);
       }
