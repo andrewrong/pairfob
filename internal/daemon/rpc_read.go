@@ -63,9 +63,9 @@ func (e *Engine) rpcGetConfig(s *sess, id string, params json.RawMessage) {
 	runtimeKind := liveRuntimeKind(e.RuntimeKind(), descriptor, describeErr)
 	e.reply(s, id, map[string]any{
 		"protocol": 1, "build": e.runningBuild(), "daemon_id": e.DaemonID, "hostname": e.hostname(),
-		"runtime": runtimeKind, "submit_keys": []string{"Enter"}, "vapid_public": e.VAPIDPublic,
+		"runtime": runtimeKind, "submit_keys": []string{"Enter"}, "vapid_public": "",
 		"push_delivery": "webpush",
-		"push_enabled":  e.PushEnabled,
+		"push_enabled":  false,
 		"idle_pause_ms": 30 * 60 * 1000,
 		"capabilities":  capabilities,
 		"agent_kinds":   agentKinds,

@@ -5,7 +5,7 @@ import { NO_OPERATION_CAPABILITIES } from "../../lib/operations";
 const { applyCapabilities, capabilitiesStore, capabilityEnabled, clearCapabilities, operationCapabilities, setOperationBusy } =
   await import("./capabilities-store");
 const { applyDeviceList, applyRuntimeIdentity, beginSettingsRead, bumpSettingsRequest, endSettingsRead, resetRuntime,
-  runtimeIdentity, runtimeStore, setPushConfigError, setPushEnabled, setPushSubscribed, settingsRequestIsCurrent } =
+  runtimeIdentity, runtimeStore, settingsRequestIsCurrent } =
   await import("../connection/runtime-store");
 
 afterEach(() => {
@@ -130,25 +130,18 @@ describe("runtime domain", () => {
     expect(runtimeIdentity()).toEqual({ herdHost: "", runtimeKind: "" });
   });
 
-  test("daemon-reported identity, devices and push state stay in the runtime domain", () => {
+  test("daemon-reported identity, devices stay in the runtime domain", () => {
     applyRuntimeIdentity({ herdHost: "MacBook Pro", runtimeKind: "herdr" });
     applyDeviceList([{ deviceId: "dev_a", label: "Phone", current: true } as never], "");
-    setPushEnabled(true);
-    setPushSubscribed(false);
 
     expect(runtimeStore.get().herdHost).toBe("MacBook Pro");
     expect(runtimeStore.get().runtimeKind).toBe("herdr");
     expect(runtimeStore.get().deviceList.map((device) => device.deviceId)).toEqual(["dev_a"]);
-    expect(runtimeStore.get().pushEnabled).toBeTrue();
-    expect(runtimeStore.get().pushSubscribed).toBeFalse();
-
-    setPushConfigError("推送状态读取失败");
-    expect(runtimeStore.get().pushConfigError).toBe("推送状态读取失败");
 
     resetRuntime();
     expect(runtimeStore.get()).toEqual({
-      herdHost: "", runtimeKind: "", deviceList: [], pushEnabled: null, pushSubscribed: null,
-      settingsLoading: false, devicesError: "", pushConfigError: "",
+      herdHost: "", runtimeKind: "", deviceList: [],
+      settingsLoading: false, devicesError: "",
       settingsRequest: runtimeStore.get().settingsRequest, identityPending: false,
     });
   });

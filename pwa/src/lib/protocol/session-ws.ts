@@ -322,15 +322,6 @@ class ReconnectingSession implements LiveSession {
     });
   listDevices = () => this.readRPC("ListDevices", {}) as Promise<{ devices?: DeviceSummary[] }>;
   revokeDevice = (deviceId: string) => this.trackedMutation("RevokeDevice", { device_id: deviceId });
-  pushSubscribe = (subscription: PushSubscriptionJSON) => {
-    const keys = subscription.keys || {};
-    return this.trackedMutation("PushSubscribe", {
-      endpoint: subscription.endpoint,
-      p256dh: keys.p256dh,
-      auth: keys.auth,
-      expirationTime: subscription.expirationTime ?? null,
-    });
-  };
   renamePane = (paneId: string, label: string | null) => this.trackedMutation("RenamePane", { pane_id: paneId, label });
   renameTab = (tabId: string, label: string) => this.trackedMutation("RenameTab", { tab_id: tabId, label });
   renameWorkspace = (workspaceId: string, label: string) => this.trackedMutation("RenameWorkspace", { workspace_id: workspaceId, label });

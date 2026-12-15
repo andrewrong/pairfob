@@ -7,7 +7,7 @@
  */
 import { applyCapabilities, clearCapabilities } from "../operations/capabilities-store";
 import { setCredential } from "../computers/catalog-store";
-import { applyRuntimeIdentity, runtimeStore, setIdentityPending, setPushEnabled } from "./runtime-store";
+import { applyRuntimeIdentity, runtimeStore, setIdentityPending } from "./runtime-store";
 import { noticesStore, clearNotice } from "../../app/notices-store";
 import { batch } from "../../shared/model/domain-store";
 import { FRIENDLY_ERROR } from "../../lib/notices";
@@ -77,11 +77,10 @@ export async function refreshHerdConfig(ports: RuntimeObservationPorts): Promise
     const runtimeKind = typeof config.runtime === "string" ? config.runtime : "";
     // Capture the credential owner before publishing. One batch: subscribers
     // see the accepted observation as one coherent update, never runtime
-    // identity without its push flag or capabilities.
+    // identity without its capabilities.
     const credential = ports.currentCredential();
     batch(() => {
       applyRuntimeIdentity({ herdHost: hostname, runtimeKind });
-      setPushEnabled(config.push_enabled === true);
       applyCapabilities(operations.capabilities, operations.agentKinds);
       endIdentityRead();
     });

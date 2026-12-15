@@ -55,8 +55,8 @@ install the older release. They need a new published binary for direct mode.
 - **Keep an eye on quota.** Subscription allowance for Codex, Claude Code,
   Copilot, Cursor, Grok and more, collected on the computer.
 
-The phone UI speaks English and 中文. On this direct HTTP address, browser push
-and attachment upload are unavailable. Browser camera scanning and PWA
+The phone UI speaks English and 中文. On this direct HTTP address, attachment upload
+is unavailable. Browser camera scanning and PWA
 installation may also be blocked; use the phone's system camera for the QR.
 
 ## Security

@@ -69,7 +69,6 @@ describe("runtime observation ownership", () => {
     stop();
     // Old grants must not be re-applied after the retirement.
     expect(capabilityEnabled("create_tab")).toBe(false);
-    expect(runtimeStore.get().pushEnabled).not.toBe(true);
     expect(runtimeStore.get().runtimeKind).toBe("");
     // The follow-up screen reads must not run for the retired owner.
     expect(updated).toBe(false);
@@ -79,13 +78,12 @@ describe("runtime observation ownership", () => {
   test("the accepted observation publishes as one coherent update", async () => {
     const live: LiveSession | null = { isConnected: () => true, getConfig: async () => legalConfig() } as unknown as LiveSession;
     const ports = portsFor(() => live);
-    const observed: Array<{ push: boolean | null; createTab: boolean }> = [];
+    const observed: Array<{ createTab: boolean }> = [];
     const stops = [runtimeStore, capabilitiesStore].map((store) =>
       store.subscribe(() => {
         // The accepted identity is the boundary that must never wear mixed grants.
         if (runtimeStore.get().runtimeKind !== "herdr") return;
         observed.push({
-          push: runtimeStore.get().pushEnabled,
           createTab: capabilityEnabled("create_tab"),
         });
       }),
@@ -93,14 +91,13 @@ describe("runtime observation ownership", () => {
     await refreshHerdConfig(ports);
     for (const stop of stops) stop();
     // Every published snapshot wearing the accepted identity is coherent:
-    // push and capabilities arrive together, never old grants with new identity.
+    // capabilities arrive with the identity, never old grants with new identity.
     expect(observed.length).toBeGreaterThan(0);
     for (const snapshot of observed) {
-      expect(snapshot.push).toBe(snapshot.createTab);
+      expect(snapshot.createTab).toBe(true);
     }
     expect(runtimeStore.get().runtimeKind).toBe("herdr");
     expect(capabilityEnabled("create_tab")).toBe(true);
-    expect(runtimeStore.get().pushEnabled).toBe(true);
   });
 
   test("a stale GetConfig reply never publishes anything", async () => {

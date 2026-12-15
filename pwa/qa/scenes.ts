@@ -5,8 +5,8 @@ import { NO_OPERATION_CAPABILITIES } from "../src/lib/operations";
 import { applyOriginConfig, clearNotificationTarget, clearPairingFragment, noteRelayRtt, setNetworkMode,
   setNetworkOnline, setPhase, setSessionTransport, setConnectFailure, setRetryingUnreachable } from "../src/features/connection/connection-store";
 import { setConnectionRecordSource } from "../src/features/connection/connection-path";
-import { applyRuntimeIdentity, resetRuntime, applyDeviceList, setPushEnabled, setPushSubscribed,
-  setDevicesError, setPushConfigError, beginSettingsRead, setIdentityPending } from "../src/features/connection/runtime-store";
+import { applyRuntimeIdentity, resetRuntime, applyDeviceList,
+  setDevicesError, beginSettingsRead, setIdentityPending } from "../src/features/connection/runtime-store";
 import { setScreen, setComputersFrom } from "../src/app/navigation-store";
 import { attachLiveSession, setAddingComputer, setComputers, setCredential, setLastUsedDaemon } from "../src/features/computers/catalog-store";
 import { setPairAwaitingApproval, setPairCodeDraft, setPairFailure, setPairManualOpen, resetPairingInput } from "../src/features/pairing/form-store";
@@ -247,8 +247,6 @@ export function resetFixtureBaseline(session: FixtureSession): void {
   // Runtime / capabilities / quota baseline.
   resetRuntime();
   applyRuntimeIdentity({ herdHost: "MacBook Pro", runtimeKind: "herdr" });
-  setPushEnabled(false);
-  setPushSubscribed(false);
   applyDeviceList(data.devices().slice(0, 1));
   applyCapabilities(allCapabilities() as typeof NO_OPERATION_CAPABILITIES, AGENT_KINDS);
   setOperationBusy(false);
@@ -331,8 +329,8 @@ export async function applyScene(name: string, session: FixtureSession): Promise
   if (name.startsWith("settings")) {
     setScreen("settings");
     if (name === "settings-devices") applyDeviceList(data.devices());
-    if (name === "settings-loading") { applyDeviceList([]); setPushEnabled(null); beginSettingsRead(); }
-    if (name === "settings-error") { setDevicesError(t("err.devicesLoad")); setPushConfigError(t("err.pushStatusLoad")); }
+    if (name === "settings-loading") { applyDeviceList([]); beginSettingsRead(); }
+    if (name === "settings-error") { setDevicesError(t("err.devicesLoad")); }
   }
   if (name.startsWith("quota")) {
     setScreen("quota");

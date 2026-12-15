@@ -78,7 +78,6 @@ export function createSession(source: SessionSource = {}): FixtureSession {
     promptAgent: (params: { pane_id?: string; paneId?: string }) => mutation("promptAgent", [params], () => ({ operation_id: op(), pane_id: params.pane_id ?? params.paneId ?? data.PANE, agent_status: "unknown", outcome: "applied" })),
     listDevices: () => request("listDevices", [], () => ({ devices: structuredClone(deviceList) })),
     revokeDevice: (id: string) => mutation("revokeDevice", [id], () => { const item = deviceList.find((device) => device.device_id === id); if (item) item.revoked_at = FIXED_NOW / 1000; }),
-    pushSubscribe: (subscription: unknown) => mutation("pushSubscribe", [subscription]),
     renamePane: (id: string, label: string | null) => mutation("renamePane", [id, label], () => { const pane = snapshot.panes?.find((item) => item.pane_id === id); if (pane) pane.label = label; }),
     renameTab: (id: string, label: string) => mutation("renameTab", [id, label], () => { const tab = snapshot.tabs?.find((item) => item.tab_id === id); if (tab) tab.label = label; }),
     renameWorkspace: (id: string, label: string) => mutation("renameWorkspace", [id, label], () => { const workspace = snapshot.workspaces?.find((item) => item.workspace_id === id); if (workspace) workspace.label = label; }),

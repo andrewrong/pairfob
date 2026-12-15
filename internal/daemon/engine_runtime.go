@@ -8,7 +8,6 @@ type RuntimeConfig struct {
 	RelayURL       string
 	ReconnectToken string
 	DaemonID       string
-	PushEnabled    bool
 	AutoAdmit      bool
 	DirectMux      bool
 }
@@ -39,7 +38,6 @@ func (e *Engine) ConfigureRuntime(config RuntimeConfig) RuntimeTarget {
 		e.DaemonID = config.DaemonID
 		e.Identity.DaemonID = config.DaemonID
 	}
-	e.PushEnabled = config.PushEnabled
 	e.AutoAdmit = config.AutoAdmit
 	e.DirectMux = config.DirectMux
 

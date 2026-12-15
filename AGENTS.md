@@ -46,7 +46,7 @@ Split on **duty**, not line number. Prefer these seams:
 
 | Layer | Split |
 | --- | --- |
-| `internal/daemon` | session handshake, RPC dispatch, concrete mutations (worktree / layout / keys / push), persistence |
+| `internal/daemon` | session handshake, RPC dispatch, concrete mutations (worktree / layout / keys), persistence |
 | `internal/mux` | daemon register, pairing bind, session attach, FWD forward |
 | `internal/runtime` | transport/fault, snapshot adapt, Herdr calls for each Command |
 | `pwa/src/main.ts` | boot/pairing/SAS, dashboard, pane session, settings |
@@ -74,7 +74,7 @@ For code navigation or cross-module changes, start with `docs/code-map.md`.
 | `internal/tailnet` | daemon-hosted PWA and direct frame gateway |
 | `cmd/genvectors` | generate `proto/pairfob-vectors.json` from the Go crypto |
 | `internal/mux` | frame routing; does not touch FWD plaintext |
-| `internal/daemon` | pairing, session, RPC, push, operation ledger |
+| `internal/daemon` | pairing, session, RPC, Poke / runtime monitor, operation ledger |
 | `internal/runtime` | Herdr adapt; Herdr method names must not cross the `Runtime` interface |
 | `internal/envelope` `aeadfwd` `canon` `hkdfk` `spake2plus` `session` | protocol primitives |
 | `pwa/src/lib/protocol` | browser protocol |
@@ -118,7 +118,7 @@ A deploy is automatic after a merge, and a rollback returns to the previous
 release without building. A rollback is only safe when the previous binary can
 still start and serve on the state files the newer binary has written. These
 rules cover the state files of `internal/state/store.go` (`daemon.json`,
-`relay.json`, `devices.json`, `operations.json`, `vapid.json`):
+`relay.json`, `devices.json`, `operations.json`; an old `vapid.json` is no longer read or written but is never deleted):
 
 - A change to the shape of a state file is additive: new optional fields only.
   The release before the change must still start and serve on files the new

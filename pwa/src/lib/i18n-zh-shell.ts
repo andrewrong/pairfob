@@ -68,8 +68,6 @@ export const zhShell = {
   "unreach.add": "添加另一台电脑",
   "unreach.forget": "忘记这台电脑",
   "menu.openInBoard": "在画板中打开",
-  "settings.pushOffValue": "未开启",
-  "settings.pushHowtoOpen": "如何在电脑上开启",
   "host.details": "连接详情",
   "host.add": "添加电脑",
   "host.current": "当前",

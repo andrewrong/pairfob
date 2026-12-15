@@ -355,8 +355,6 @@ func (e *Engine) dispatch(s *sess, id, op string, params json.RawMessage) {
 		e.dispatchLayoutMutation(s, id, params, "swap")
 	case "ZoomPane":
 		e.dispatchLayoutMutation(s, id, params, "zoom")
-	case "PushSubscribe":
-		e.dispatchPushSubscribe(s, id, params)
 	case "RevokeDevice":
 		e.rpcRevokeDevice(s, id, params)
 	case "ListDevices":

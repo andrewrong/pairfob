@@ -186,9 +186,9 @@ func TestReconcileRuntimeSessionChainsAClearedSession(t *testing.T) {
 	e.chain = sessionChain{}
 	state := sessionMonitorState{panes: map[string]monitoredPane{}}
 	noop := func(string, string) {}
-	e.reconcileRuntimeSession(t.Context(), runtime.DefaultSession(), false, &state, noop, func(HerdPush) {})
+	e.reconcileRuntimeSession(t.Context(), runtime.DefaultSession(), &state, noop)
 	fake.Snap.Panes[0].AgentSession = &runtime.AgentSessionRef{Source: "herdr:codex", Agent: "codex", Kind: "id", Value: "session_cccccccc"}
-	e.reconcileRuntimeSession(t.Context(), runtime.DefaultSession(), false, &state, noop, func(HerdPush) {})
+	e.reconcileRuntimeSession(t.Context(), runtime.DefaultSession(), &state, noop)
 	if entry, _, ok := e.chainAt("t1", 1); !ok || entry.Value != chainNewID {
 		t.Fatalf("chain=%v %v", entry, ok)
 	}

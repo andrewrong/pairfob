@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"runtime"
 	"sync"
@@ -159,17 +158,12 @@ type Engine struct {
 	Reconnect string
 	Devices   map[string]*Device
 
-	Store          *state.Store
-	Audit          *audit.Logger
-	Identity       state.Identity
-	RelayURL       string
-	VAPIDPublic    string
-	VAPIDPrivate   []byte
-	VAPIDSubject   string
-	PushHTTPClient *http.Client
-	PushEnabled    bool
-	Direct         DirectAcceptor
-	Journal        *journal.Reader
+	Store    *state.Store
+	Audit    *audit.Logger
+	Identity state.Identity
+	RelayURL string
+	Direct   DirectAcceptor
+	Journal  *journal.Reader
 
 	pairOpenMu    sync.Mutex
 	mu            sync.Mutex
@@ -179,8 +173,6 @@ type Engine struct {
 	nonceByDevice map[string][]string
 	helloGlobal   []time.Time
 	helloByDevice map[string][]time.Time
-	pushLast      map[string]time.Time
-	pushSem       chan struct{}
 
 	runtimeMonitorMu      sync.Mutex
 	runtimeMonitorTouches map[string]time.Time
@@ -258,10 +250,8 @@ func newEngine(hub *mux.Hub, conn mux.Conn, rt runtimeapi.Runtime, pk ed25519.Pu
 		Hub: hub, Conn: conn, RT: rt, PK: pk, SK: sk,
 		Devices: map[string]*Device{}, sessions: map[[16]byte]*sess{}, byDevice: map[string][16]byte{},
 		nonceByDevice: map[string][]string{}, helloByDevice: map[string][]time.Time{},
-		pushLast: map[string]time.Time{}, pushSem: make(chan struct{}, 8),
 		runtimeMonitorTouches: map[string]time.Time{}, runtimeMonitorWake: make(chan struct{}, 1),
-		PushHTTPClient: productionPushHTTPClient(),
-		Journal:        journal.NewDefault(), operations: map[string]*operationRecord{},
+		Journal: journal.NewDefault(), operations: map[string]*operationRecord{},
 		media:   newMediaRegistry(),
 		uploads: newUploadRegistry(),
 		Origin:  "https://pairfob.com", Banner: os.Stdout, PairingTTL: PairingTTLDefault,
@@ -298,20 +288,11 @@ func NewPersistentEngine(hub *mux.Hub, conn mux.Conn, rt runtimeapi.Runtime, sto
 	if err != nil {
 		return nil, err
 	}
-	vapid, err := store.LoadOrCreateVAPID(os.Getenv("PAIRFOB_VAPID_SUBJECT"))
-	if err != nil {
-		return nil, err
-	}
 	e := newEngine(hub, conn, rt, pk, sk)
 	e.Store, e.Audit, e.Identity = store, logger, id
 	e.DaemonID, e.Reconnect = id.DaemonID, relay.ReconnectToken
-	e.RelayURL, e.VAPIDPublic = relay.URL, vapid.Public
+	e.RelayURL = relay.URL
 	e.MuxProtocol = relay.Protocol
-	e.VAPIDPrivate, err = canon.DecodeB64URL(vapid.Private)
-	if err != nil || len(e.VAPIDPrivate) != 32 {
-		return nil, errors.New("vapid.json contains invalid private key")
-	}
-	e.VAPIDSubject = vapid.Subject
 	if err := e.restoreOperations(operationRows); err != nil {
 		return nil, err
 	}
