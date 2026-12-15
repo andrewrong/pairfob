@@ -77,6 +77,9 @@ afterEach(async () => {
   resetTransitionState();
   resetCommitState();
   resetRuntime();
+  // The stub live session only implements isConnected; leaving it attached makes
+  // later files in the same process throw from network-lifecycle handlers.
+  attachLiveSession(null);
 });
 
 type NativeStubOptions = {
