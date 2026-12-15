@@ -16,14 +16,13 @@ export type ShellLayout = Immutable<LayoutDescriptor>;
  * effect sees the shell it is inside), `useAppShell` re-applies it whenever the
  * composition changes, and unmounting removes it.
  */
-const SHELL_CLASSES = ["session", "desk", "workspace", "board", "boot-screen", "tabs"] as const;
+const SHELL_CLASSES = ["session", "desk", "workspace", "boot-screen", "tabs"] as const;
 
 export function applyShell(layout: ShellLayout): void {
   const root = appRoot();
   root.classList.toggle("session", layout.shell.session);
   root.classList.toggle("desk", layout.shell.desk);
   root.classList.toggle("workspace", layout.shell.workspace);
-  root.classList.toggle("board", layout.shell.board);
   root.classList.toggle("boot-screen", layout.shell.booting);
   root.classList.toggle("tabs", layout.shell.tabs);
   document.documentElement.classList.toggle("lock", layout.lockScroll);

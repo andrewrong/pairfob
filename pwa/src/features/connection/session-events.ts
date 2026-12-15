@@ -80,8 +80,7 @@ export function observeSessionEvent(
     const action = pokeRefreshAction(currentScreen(), openPaneId(), event.paneId, event.reason);
     if (action === "runtime") void ports.refreshRuntime();
     else if (action === "snapshot") {
-      const wakeAfterSnapshot = currentScreen() === "board" ||
-        (currentScreen() === "pane" && !isFullTerminal() && event.paneId === openPaneId());
+      const wakeAfterSnapshot = currentScreen() === "pane" && !isFullTerminal() && event.paneId === openPaneId();
       void ports.refreshSnapshot().then(() => {
         // Snapshot owns pane/occupant identity. Only its still-current owner may
         // wake the tail lane that consumes that identity.

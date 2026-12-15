@@ -12,7 +12,7 @@ import { appRoot } from "../../../app/dom-root";
 import { selectPane } from "../session-store";
 import { setTermFontPx, setTermGrid } from "../../settings/preferences-store";
 import * as catalog from "../../dashboard/catalog-store";
-import * as board from "../../board/layout-store";
+import * as board from "../../dashboard/layout-store";
 import { fitFullTerminal } from "./full-terminal-fit-controller.ts";
 import type { DashboardAgentCard } from "../../../lib/dashboard";
 import type { TabLayoutView } from "../../../lib/layout";
@@ -51,7 +51,7 @@ function setup(snapshotRows = 40) {
   liveAgentsSpy = spyOn(catalog, "liveAgents").mockImplementation(
     () => PROJECTED_CARD(viewportRows),
   );
-  boardLayoutsSpy = spyOn(board, "boardLayouts").mockImplementation(() => BOARD_LAYOUT);
+  boardLayoutsSpy = spyOn(board, "tabLayouts").mockImplementation(() => BOARD_LAYOUT);
   const root = document.createElement("div");
   const host = document.createElement("div");
   host.className = "full-terminal-host";

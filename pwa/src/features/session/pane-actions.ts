@@ -1,13 +1,12 @@
 import { appRoot } from "../../app/dom-root";
 import { commitView } from "../../app/host";
 import { phase } from "../connection/connection-store";
-import { boardReturn } from "../board/layout-store";
 import { isAgentChat, isFullTerminal, openPaneId, resetPaneView } from "./session-store";
 import { currentScreen, leavePaneScreen } from "../../app/navigation-store";
 import { applyComposeDraft, parkComposeView } from "./drafts/compose-drafts";
 import { enterWorkspace } from "../../features/workspace";
 import { initSwipeBack as bindSwipeBack } from "./guided/pane-swipe";
-import { keyboardOpen, navigateWithTransition, nextTransition, settleKeyboard, shareOpening } from "../../app/transition";
+import { keyboardOpen, navigateWithTransition, nextTransition, settleKeyboard } from "../../app/transition";
 import { openPaneMenu } from "./guided/pane-menu";
 import { dropQueuedKeys } from "../../features/session/guided/keys";
 import { type SessionHandlers } from "../../features/session/guided/view";
@@ -34,8 +33,7 @@ export async function openSelectedWorkspace(): Promise<void> {
 }
 
 /**
- * Leave the pane for the screen it was opened from. From the board the pane
- * collapses back into its tile; from the list it shrinks back into its card
+ * Leave the pane for the screen it was opened from. From the list the pane shrinks back into its card
  * (`navigateWithTransition`, which skips the flight when the card is gone or
  * off screen). `gesture` is the edge swipe: the finger already moved the page,
  * so it lands with the ordinary pop and no second motion.
@@ -45,7 +43,7 @@ export async function openSelectedWorkspace(): Promise<void> {
  */
 export function goBackFromPane(options: { gesture?: boolean } = {}): Promise<void> {
   const paneId = openPaneId();
-  const morph = !options.gesture && !boardReturn();
+  const morph = !options.gesture;
   // An open keyboard resizes the visual viewport as it leaves. Let it go first
   // so the page captured for the transition is the settled one.
   if (morph && keyboardOpen()) {
@@ -57,10 +55,7 @@ export function goBackFromPane(options: { gesture?: boolean } = {}): Promise<voi
 }
 
 function leavePane(paneId: string, morph: boolean): Promise<void> {
-  if (boardReturn()) {
-    shareOpening(appRoot().querySelector<HTMLElement>(".pane-root"));
-    nextTransition("expand", paneId);
-  } else nextTransition("pop", paneId);
+  nextTransition("pop", paneId);
   const land = (): Promise<void> => navigateWithTransition(commitView, morph ? { direction: "close", paneId } : null);
   parkComposeView();
   if (isFullTerminal()) {

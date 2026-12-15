@@ -38,12 +38,10 @@ describe("composition selection", () => {
     expect(computeLayout(input({ phase: "connect" })).lockScroll).toBeFalse();
   });
 
-  test("workspace and board win over the desk and the pane", () => {
+  test("workspace wins over the desk and the pane", () => {
     expect(computeLayout(input({ screen: "workspace" })).mode).toBe("workspace");
     expect(computeLayout(input({ screen: "workspace", desk: true })).mode).toBe("workspace");
-    expect(computeLayout(input({ screen: "board", desk: true })).mode).toBe("board");
     expect(computeLayout(input({ screen: "workspace" })).shell.workspace).toBeTrue();
-    expect(computeLayout(input({ screen: "board" })).shell.board).toBeTrue();
   });
 
   test("the complete terminal takes the whole page, even on a wide layout", () => {
@@ -115,9 +113,8 @@ describe("composition selection", () => {
 });
 
 describe("phone tab roots", () => {
-  test("home, board and settings carry the tab bar on a phone, and nothing else does", () => {
+  test("home and settings carry the tab bar on a phone, and nothing else does", () => {
     expect(computeLayout(input({ screen: "home" })).shell.tabs).toBeTrue();
-    expect(computeLayout(input({ screen: "board" })).shell.tabs).toBeTrue();
     expect(computeLayout(input({ screen: "settings" })).shell.tabs).toBeTrue();
     expect(computeLayout(input({ screen: "pane" })).shell.tabs).toBeFalse();
     expect(computeLayout(input({ screen: "computers" })).shell.tabs).toBeFalse();
@@ -126,15 +123,13 @@ describe("phone tab roots", () => {
 
   test("the desk, full terminal and non-live phases never carry it", () => {
     expect(computeLayout(input({ screen: "home", desk: true })).shell.tabs).toBeFalse();
-    expect(computeLayout(input({ screen: "board", desk: true })).shell.tabs).toBeFalse();
     expect(computeLayout(input({ screen: "home", fullTerminal: true })).shell.tabs).toBeFalse();
     expect(computeLayout(input({ phase: "connect" })).shell.tabs).toBeFalse();
   });
 
   test("the tab flag is part of the composition identity", () => {
-    const tabs = computeLayout(input({ screen: "board" }));
-    const desk = computeLayout(input({ screen: "board", desk: true }));
-    expect(tabs.mode).toBe(desk.mode);
+    const tabs = computeLayout(input({ screen: "home" }));
+    const desk = computeLayout(input({ screen: "home", desk: true }));
     expect(tabs.key).not.toBe(desk.key);
   });
 });

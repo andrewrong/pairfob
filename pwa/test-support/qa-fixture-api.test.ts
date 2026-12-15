@@ -185,7 +185,7 @@ test("actual API IME survives render and visible language changes", async () => 
   const host = appHost();
   await act(async () => { await a.setLanguage("en"); });
   expect(appHost() === host).toBeTrue();
-  expect(document.body.textContent).toContain("Board");
+  expect(document.body.textContent).toContain("Sessions");
   expect(document.body.textContent).not.toContain("画板");
 });
 

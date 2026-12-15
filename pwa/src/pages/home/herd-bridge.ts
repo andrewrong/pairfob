@@ -45,7 +45,6 @@ import { haptic } from "../../shared/ui/dom/feedback";
 import { herdLivenessModel, herdStatusModel } from "../../features/dashboard/model/herd-status";
 import { buildHerdViewModel, type HerdHostView, type HerdModelInput, type HerdStatus, type HerdViewModel } from "../../features/dashboard/model/herd-view";
 import { morphingPane } from "../../app/transition";
-import { openBoard } from "../board/board-bridge";
 import { openListPaneMenu, openListWorkspaceMenu } from "./object-menu";
 
 /** Completion acknowledgement for a batch that just landed, while visible. */
@@ -227,9 +226,6 @@ export function herdActionPorts(): HerdActionPorts {
     // refused once a mutation is in flight or the session dropped.
     canOpenMenu: () => !operationBusy() && liveSession()?.isConnected() === true,
     toggleGroup: toggleHerdGroup,
-    openBoard: () => {
-      void openBoard();
-    },
     openPaneMenu: openListPaneMenu,
     openWorkspaceMenu: openListWorkspaceMenu,
     openHostMenu: () => openHostMenu(readHerdHost(readHerdInput(attention).status)),

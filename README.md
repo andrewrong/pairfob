@@ -48,8 +48,8 @@ install the older release. They need a new published binary for direct mode.
 - **Review changes.** Browse files, read git status and diffs, comment on diff
   lines and send the comments to the agent.
 - **Shape the workspace.** Start conversations, tabs, splits and worktrees, and
-  see a tab's real pane layout on the **Board**. Controls only appear when the
-  computer supports them.
+  and resize, swap or zoom panes from the pane menu. Controls only appear when
+  the computer supports them.
 - **Several computers, several devices.** One phone can switch between
   computers; each computer can have several paired devices.
 

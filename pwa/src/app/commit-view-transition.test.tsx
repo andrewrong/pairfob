@@ -18,7 +18,6 @@ import { setComputers, attachLiveSession, setCredential } from "../features/comp
 import { setAgentChat, setFullTerminal, selectPane, resetPaneView } from "../features/session/session-store";
 import { applyRuntimeIdentity, resetRuntime } from "../features/connection/runtime-store";
 import { resetDashboard } from "../features/dashboard/catalog-store";
-import { resetBoardCatalog } from "../features/board/layout-store";
 import { setOperationBusy } from "../features/operations/capabilities-store";
 import { setTermFontPx } from "../features/settings/preferences-store";
 import { setListGroup, setListGroupCollapsed } from "../features/settings/preferences-store";
@@ -45,7 +44,7 @@ beforeEach(async () => {
   resetCommitState();
   batch(() => {
     setPhase("live");
-    setScreen("board");
+    setScreen("home");
     selectPane("");
     resetPaneView();
     setAgentChat(false);
@@ -56,7 +55,6 @@ beforeEach(async () => {
     setCredential(null);
     setComputers([]);
     resetDashboard();
-    resetBoardCatalog();
     setOperationBusy(false);
     setTermFontPx(12);
     clearNotice();
@@ -119,14 +117,13 @@ for (const native of [false, true]) {
         commitView();
         atReturn = {
           settings: appRoot().querySelector(".settings-page") !== null,
-          board: appRoot().querySelector(".board-shell") !== null,
-          frame: getAppFrame().layout?.mode,
+            frame: getAppFrame().layout?.mode,
           queued: queuedKind(),
           native: starts.value,
         };
       });
       expect(atReturn).toEqual({
-        settings: true, board: false, frame: "settings", queued: "none", native: 0,
+        settings: true, frame: "settings", queued: "none", native: 0,
       });
       // The supported synchronous transition is the arrival-only CSS fallback.
       expect(document.documentElement.dataset.fallbackTransition).toBe("fade");
@@ -169,7 +166,6 @@ test("commitView under reduced motion arrives with no fallback animation marker 
       commitView();
     });
     expect(appRoot().querySelector(".settings-page") !== null).toBeTrue();
-    expect(appRoot().querySelector(".board-shell") === null).toBeTrue();
     expect(getAppFrame().layout?.mode).toBe("settings");
     expect(queuedKind()).toBe("none");
     expect(starts.value).toBe(0);
@@ -190,12 +186,11 @@ test("repeated synchronous navigations consume their declared transition each ti
       goToScreen("settings");
       commitView();
       nextTransition("fade");
-      goToScreen("board");
+      goToScreen("home");
       commitView();
     });
-    expect(appRoot().querySelector(".board-shell") !== null).toBeTrue();
     expect(appRoot().querySelector(".settings-page") === null).toBeTrue();
-    expect(getAppFrame().layout?.mode).toBe("board");
+    expect(getAppFrame().layout?.mode).toBe("home");
     expect(queuedKind()).toBe("none");
     expect(starts.value).toBe(0);
     expect(document.documentElement.dataset.fallbackTransition).toBe("fade");
@@ -214,10 +209,10 @@ test("a nested synchronous navigation commits through the recommit path, consumi
   let offlineApplied = false;
   let armed = false;
   try {
-    // The offline runtime lands DURING the outer board commit: the outer commit
-    // stays on board; when its frame publication fires mid-commit, apply the
+    // The offline runtime lands DURING the outer home commit: the outer commit
+    // stays on home; when its frame publication fires mid-commit, apply the
     // offline identity. That runtime publication re-enters the commit and
-    // navigates board->settings, consuming the declared transition exactly once
+    // navigates home->settings, consuming the declared transition exactly once
     // (the real recommit path, never two independent sequential commits).
     const releaseFrame = frameStore.subscribe(() => {
       if (!armed || offlineApplied) return;
@@ -234,12 +229,11 @@ test("a nested synchronous navigation commits through the recommit path, consumi
     let outer: unknown;
     await act(async () => {
       nextTransition("fade");
-      setScreen("board");
+      setScreen("home");
       armed = true;
       commitView();
       outer = {
         settings: appRoot().querySelector(".settings-page") !== null,
-        board: appRoot().querySelector(".board-shell") !== null,
         queued: queuedKind(),
         native: starts.value,
       };
@@ -249,7 +243,7 @@ test("a nested synchronous navigation commits through the recommit path, consumi
     expect(nestedNavigated).toBeTrue();
     // The offline identity was applied exactly once, during the outer flush.
     expect(offlineApplied).toBeTrue();
-    expect(outer).toEqual({ settings: true, board: false, queued: "none", native: 0 });
+    expect(outer).toEqual({ settings: true, queued: "none", native: 0 });
     expect(starts.value).toBe(0);
     expect(document.documentElement.dataset.fallbackTransition).toBe("fade");
     expect(isCommitting()).toBeFalse();

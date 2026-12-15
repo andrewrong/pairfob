@@ -20,7 +20,6 @@ export type HerdActionPorts = {
   canOpenMenu(): boolean;
   /** `groupIds` is the order the clicked list was rendered from. */
   toggleGroup(groupId: string, groupIds: string[]): void;
-  openBoard(): void;
   /** Object menus read the record when the press lands, so the page owns them. */
   openPaneMenu(agent: AgentCard): void;
   openWorkspaceMenu(agent: AgentCard): void;
@@ -45,7 +44,6 @@ export type HerdActions = {
   openWorkspaceMenu(agent: AgentCard | undefined): void;
   toggleGroup(groupId: string, groupIds: string[]): void;
   createConversation(): void;
-  openBoard(): void;
   openSettings(): void;
   openComputers(): void;
   runEmptyAction(kind: HerdEmptyAction): void;
@@ -82,9 +80,6 @@ export function createHerdActions(ports: HerdActionPorts): HerdActions {
     },
     createConversation() {
       ports.openCreate();
-    },
-    openBoard() {
-      ports.openBoard();
     },
     openSettings() {
       openSettings();

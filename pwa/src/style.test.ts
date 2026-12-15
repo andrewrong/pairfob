@@ -152,20 +152,6 @@ describe("UI accessibility guardrails", () => {
     expect(rule(".icon-stop")).not.toMatch(/background:\s*rgba\(255, 178, 36/);
   });
 
-  test("board canvas is a pan surface with compact chips and pane screens", () => {
-    expect(rule(".board-canvas")).toMatch(/overflow:\s*hidden/);
-    expect(rule(".board-canvas")).toMatch(/touch-action:\s*none/);
-    expect(rule(".board-pane")).toMatch(/position:\s*absolute/);
-    expect(rule(".board-pane")).toMatch(/touch-action:\s*none/);
-    // 44px of hit area around a 32px pill: the target grew, the rail did not.
-    expect(css).toMatch(/\.board-chip,\s*\.board-tab,\s*\.board-tab-new\s*\{[^}]*min-height:\s*44px/);
-    expect(css).toMatch(/\.board-chip > span,\s*\.board-tab > span,\s*\.board-tab-new > span\s*\{[^}]*min-height:\s*32px/);
-    expect(css).toMatch(/\.board-rail\.overflow::after\s*\{[^}]*pointer-events:\s*none/);
-    expect(rule(".board-pane-screen")).toMatch(/overflow:\s*hidden/);
-    expect(rule(".board-pane-buffer")).toMatch(/transform-origin:\s*0 0/);
-    expect(css).not.toMatch(/\.topbar-board\s*\{/);
-  });
-
   test("workspace controls use a centered refresh mark and mobile-sized change rows", () => {
     expect(css).not.toContain(".workspace-refresh::before");
     expect(css).not.toMatch(/\.workspace-refresh::after\s*\{/);
@@ -248,14 +234,6 @@ describe("UI accessibility guardrails", () => {
     expect(phone).toMatch(/dialog\.modal\.sheet\s*\{[^}]*overflow:\s*visible/);
     // Whatever scrolls has to move with the card too.
     expect(phone).toMatch(/dialog\.modal:not\(\.sheet\)\s*>\s*form\s*\{[^}]*overflow-y:\s*auto/);
-  });
-
-  test("board rail pills are spaced by the gap, not by padding on their hit area", () => {
-    // Horizontal padding on the 44px target adds to the gap on both sides, which
-    // is what spread the rail out.
-    expect(rule(".board-chip,\n.board-tab,\n.board-tab-new")).toMatch(/padding:\s*6px 0/);
-    expect(rule(".board-spaces,\n.board-tabs")).toMatch(/gap:\s*8px/);
-    expect(rule(".board-chip > span,\n.board-tab > span,\n.board-tab-new > span")).toMatch(/min-height:\s*32px/);
   });
 
   test("compose is a growing textarea, not a single-line input", () => {

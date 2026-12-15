@@ -15,7 +15,6 @@ import { guidedScrollController } from "../src/features/session/guided/guided-sc
 import {
   disposeFullTerminal, getFullTerminalView, handleFullTerminalEvent, handleFullTerminalVisibility,
 } from "../src/features/session/full-terminal/full-terminal";
-import { releaseBoardScroll } from "../src/pages/board/pane-scroll";
 import { phase, setNetworkOnline } from "../src/features/connection/connection-store";
 import { currentScreen } from "../src/app/navigation-store";
 import { isAgentChat, isFullTerminal, paneFollow, termSelect } from "../src/features/session/session-store";
@@ -151,7 +150,6 @@ export async function createFixtureAPI(language: "zh" | "en", initialScene: stri
     const shellOnly = scenes.find((scene) => scene.name === name)?.shellOnly === true;
     dropQueuedKeys();
     guidedScrollController.dispose();
-    releaseBoardScroll();
     disposeFullTerminal();
     // Promise dialogs own detached roots and are removed here; a dialog whose
     // open state lives in a domain (data-state-portal) is only closed — the

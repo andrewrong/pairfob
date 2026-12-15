@@ -18,12 +18,11 @@ export type TransitionKind = "push" | "pop" | "fade" | "expand" | "none";
  * state and stays out of its import cycle. Callers pass `state.screen`, so a new
  * screen there fails to typecheck until it is given a depth below.
  */
-export type TransitionScreen = "home" | "pane" | "workspace" | "settings" | "computers" | "board";
+export type TransitionScreen = "home" | "pane" | "workspace" | "settings" | "computers";
 
 /** How deep each screen sits. Equal depth is a sideways move, so it cross-fades. */
 const DEPTH: Record<TransitionScreen, number> = {
   home: 0,
-  board: 0,
   settings: 0,
   computers: 0,
   pane: 1,
@@ -37,7 +36,7 @@ export function transitionFor(from: TransitionScreen, to: TransitionScreen): Tra
   return "fade";
 }
 
-/** The name a board tile and the pane screen share, so one expands into the other. */
+/** The name a list card and the pane screen share, so one expands into the other. */
 const OPENING_NAME = "pane-open";
 
 let queued: TransitionKind = "none";

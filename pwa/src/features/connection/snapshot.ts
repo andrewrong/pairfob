@@ -5,7 +5,6 @@
  * (`applySnapshot`, `applyHerdTouches`). Chrome patches and `#app` classes stay
  * ports until core's declarative shell owns them.
  */
-import { boardStore } from "../board/layout-store";
 import { applySnapshot, dashboardStore, setRefreshBusy } from "../dashboard/catalog-store";
 import { currentScreen, setScreen } from "../../app/navigation-store";
 import { applyHerdTouches } from "../settings/preferences-store";
@@ -91,7 +90,6 @@ export async function refreshSnapshot(ports: SnapshotPorts): Promise<void> {
     // The timestamp publication can reenter and install a replacement owner;
     // the old response must not apply onto it.
     if (!viewIsCurrent(session, viewVersion, ports)) return;
-    const previousLayoutSig = boardStore.get().lastLayoutSig;
     const activePaneId = openPaneId();
     let applied!: ReturnType<typeof applySnapshot>;
     batch(() => {
@@ -107,7 +105,6 @@ export async function refreshSnapshot(ports: SnapshotPorts): Promise<void> {
     applyHerdTouches(previous, dashboardStore.get().agents);
     // The dashboard/preferences publications can reenter too.
     if (!viewIsCurrent(session, viewVersion, ports)) return;
-    const layoutUnchanged = previousLayoutSig === boardStore.get().lastLayoutSig;
     if (await ports.openPendingNotification(ports.openPane)) return;
     if (!viewIsCurrent(session, viewVersion, ports)) return;
     const screen = currentScreen();
@@ -136,11 +133,6 @@ export async function refreshSnapshot(ports: SnapshotPorts): Promise<void> {
       return;
     }
     if (openPaneId() && !agents.some((agent) => agent.paneId === openPaneId())) dropGonePane();
-    if (screen === "board") {
-      if (unchanged && layoutUnchanged) return;
-      ports.commitView();
-      return;
-    }
     if ((screen === "home" || screen === "workspace" || screen === "settings" || screen === "computers") && unchanged) return;
     ports.commitView();
   } catch (error) {

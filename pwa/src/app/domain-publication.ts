@@ -1,6 +1,6 @@
 import { batch, beginPublicationTransaction, endPublicationTransaction, flushNotifications,
   inPublicationTransaction, type DomainStore } from "../shared/model/domain-store";
-import { boardStore } from "../features/board/layout-store";
+import { layoutStore } from "../features/dashboard/layout-store";
 import { capabilitiesStore } from "../features/operations/capabilities-store";
 import { chatStore } from "../features/session/chat/trace-store";
 import { composeStore } from "../features/session/compose-store";
@@ -38,7 +38,7 @@ export const domainStores: readonly AnyDomainStore[] = Object.freeze([
   composeStore,
   chatStore,
   sessionStore,
-  boardStore,
+  layoutStore,
   dashboardStore,
   noticesStore,
   runtimeStore,

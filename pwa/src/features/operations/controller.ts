@@ -43,7 +43,6 @@ import { type AgentCard } from "../../lib/ranking";
 import { startWorktreeJob, type WorktreeJobDriver } from "../../lib/worktree-jobs";
 import { applyComposeDraft, acquirePromptLock, currentViewIncarnation, parkComposeView, releasePromptLock } from "../session/drafts/compose-drafts";
 import { liveView } from "../connection/generations";
-import { boardStore, focusBoard, selectBoardTab, selectBoardWorkspace } from "../board/layout-store";
 import { advertisedAgentKinds, capabilityEnabled, operationBusy } from "./capabilities-store";
 import { computersStore, currentDaemonId, liveSession } from "../computers/catalog-store";
 import { dashboardStore, selectedAgent } from "../dashboard/catalog-store";
@@ -196,14 +195,6 @@ async function selectCreatedPane(result: { pane_id?: string; workspace_id?: stri
   if (!ownsOperationView(owner)) return;
   await refreshFromSession();
   if (!ownsOperationView(owner)) return;
-  if (currentScreen() === "board") {
-    const workspaceId = typeof result.workspace_id === "string" ? result.workspace_id : "";
-    const tabId = typeof result.tab_id === "string" ? result.tab_id : "";
-    if (workspaceId && tabId) focusBoard(workspaceId, tabId);
-    else if (workspaceId) selectBoardWorkspace(workspaceId, boardStore.get().boardTabId);
-    else if (tabId) selectBoardTab(tabId);
-    return;
-  }
   if (paneId) {
     const navigation = await openPaneWithOwner(paneId);
     if (ownsComputer(owner) && navigation?.isCurrent()) {
@@ -272,9 +263,8 @@ export async function createSelectedTab(agent: AgentCard | undefined = selectedA
 }
 
 export type PaneOperationOptions = {
-  /** Additional target lifetime, e.g. the board tab that opened the menu. */
+  /** Additional target lifetime, e.g. the pane sheet that opened the menu. */
   valid?: () => boolean;
-  direction?: SplitDirection;
   created?: (paneId: string) => void;
   /** Split input a caller already collected in its own form (the pane sheet). */
   input?: Omit<SplitPaneInput, "pane_id">;
@@ -291,16 +281,15 @@ export async function splitSelectedPane(selected = selectedAgent(), options: Pan
   const session = liveSession();
   if (!session || !selected || !capabilityEnabled("split_pane") || options.valid?.() === false) return NOT_RUN;
   const owner = operationOwner(session);
-  const input = options.input ?? await askSplitPane([...advertisedAgentKinds()], selected.cwd,
-    options.direction ? { direction: options.direction, title: agentTitle(selected) } : undefined);
+  const input = options.input ?? await askSplitPane([...advertisedAgentKinds()], selected.cwd);
   if (!input || !ownsOperationView(owner) || !capabilityEnabled("split_pane")) return NOT_RUN;
   return sheetOutcome(done => runHerdOperation(
     t("op.creatingSplit"),
     t("op.createdSplit"),
     () => { requirePaneTarget(selected, options); return session.splitPane({ pane_id: selected.paneId, ...input }); },
     { owner, capability: "split_pane", conflictMessage: t("err.createPaneConflict"), after: async (result, scope) => {
-      // An explicit board target owns neither global pane selection nor a new
-      // tab focus. Refresh without resetting its camera or pulling a reader
+      // An explicit sheet target owns neither global pane selection nor a new
+      // tab focus. Refresh without resetting or pulling a reader
       // back to the old tab after an in-flight create.
       if (options.valid) await refreshFromSession();
       else await selectCreatedPane(result, scope);

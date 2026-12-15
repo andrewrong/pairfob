@@ -67,7 +67,6 @@ export const zhShell = {
   "unreach.autoRetry": "{n} 秒后自动重试",
   "unreach.add": "添加另一台电脑",
   "unreach.forget": "忘记这台电脑",
-  "menu.openInBoard": "在画板中打开",
   "host.details": "连接详情",
   "host.add": "添加电脑",
   "host.current": "当前",
@@ -154,8 +153,5 @@ export const zhShell = {
   "create.quickMore": "新建…",
   "create.pathPlaceholder": "~/projects/my-app",
   "create.pinnedGroupEmpty": "还没有固定的 Agent。",
-  "board.zoomGroup": "缩放",
-  "board.tabWaiting": "有会话等你",
-  "board.tabDone": "有会话新完成",
   "list.needsYouTitle": "需要你",
 } as const;

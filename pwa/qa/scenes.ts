@@ -11,7 +11,6 @@ import { setScreen, setComputersFrom } from "../src/app/navigation-store";
 import { attachLiveSession, setAddingComputer, setComputers, setCredential, setLastUsedDaemon } from "../src/features/computers/catalog-store";
 import { setPairAwaitingApproval, setPairCodeDraft, setPairFailure, setPairManualOpen, resetPairingInput } from "../src/features/pairing/form-store";
 import { resetDashboard, replaceAgentsFromSnapshot } from "../src/features/dashboard/catalog-store";
-import { focusBoard } from "../src/features/board/layout-store";
 import {
   applyPaneRead, resetPaneView, selectPane, setAgentChat, setFullTerminal, setPaneRow, setTermSelect,
   noteSnapshotAt,
@@ -25,8 +24,6 @@ import {
 import { applyCapabilities, setOperationBusy } from "../src/features/operations/capabilities-store";
 import { clearNotice, showError } from "../src/app/notices-store";
 import { resetComposeDrafts } from "../src/features/session/drafts/compose-drafts";
-import { clearBoardPreviews } from "../src/features/board/preview/store";
-import { refreshBoardPreviews } from "../src/features/board/preview/refresh";
 import {
   clearWorkspacePendingReveal, enterWorkspace, loadDirectory, loadGitDiff, loadWorkspaceFile, setWorkspaceError,
   showWorkspaceTab, WORKSPACE_PENDING_DELAY_MS,
@@ -86,9 +83,6 @@ export const scenes: FixtureScene[] = [
   { name: "settings-devices", description: "Self, offline and revoked device rows" },
   { name: "settings-loading", description: "Settings pending state" },
   { name: "settings-error", description: "Device and push configuration errors" },
-  { name: "board", description: "Weighted split layout with ANSI previews" },
-  { name: "board-empty", description: "Board without workspaces" },
-  { name: "board-busy", description: "Busy computer board: multi-pane tabs with per-pane previews" },
   { name: "workspace-loading", description: "Cold directory skeleton" },
   { name: "workspace-files", description: "Root file browser" },
   { name: "workspace-directory", description: "Nested directory breadcrumbs" },
@@ -128,7 +122,7 @@ export const scenes: FixtureScene[] = [
 
 const AGENT_KINDS = ["codex", "claude", "grok", "pi"];
 
-const BUSY_SCENES = new Set(["home-busy", "board-busy"]);
+const BUSY_SCENES = new Set(["home-busy"]);
 
 /** The computer a scene talks to: busy scenes bring their own snapshot and screens. */
 export function sceneSource(name: string): SessionSource {
@@ -175,7 +169,6 @@ export function resetFixtureBaseline(session: FixtureSession): void {
   clearWorkspacePendingReveal();
   clearAgentTraceCache();
   clearAllDiffNotes();
-  clearBoardPreviews();
   resetComposeDrafts();
   resetAttachmentFixture();
 
@@ -300,7 +293,7 @@ export async function applyScene(name: string, session: FixtureSession): Promise
     setLastUsedDaemon(null);
     return;
   }
-  if (name === "home-empty" || name === "board-empty") replaceAgentsFromSnapshot({ panes: [] });
+  if (name === "home-empty") replaceAgentsFromSnapshot({ panes: [] });
   if (name === "home-reading") {
     // The moment after going live: nothing read yet, the first GetConfig in flight.
     resetDashboard();
@@ -326,12 +319,6 @@ export async function applyScene(name: string, session: FixtureSession): Promise
     if (name === "settings-devices") applyDeviceList(data.devices());
     if (name === "settings-loading") { applyDeviceList([]); beginSettingsRead(); }
     if (name === "settings-error") { setDevicesError(t("err.devicesLoad")); }
-  }
-  if (name.startsWith("board")) {
-    setScreen("board");
-    const focus = (BUSY_SCENES.has(name) ? busySnapshot() : data.snapshot()).focused;
-    if (focus) focusBoard(focus.workspace_id ?? "", focus.tab_id ?? "");
-    await refreshBoardPreviews();
   }
   if (name.startsWith("workspace")) {
     guidedPane();

@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import "../../test-support/boot-dom";
 
 const { computersFrom, currentScreen, goToScreen, leavePaneScreen, navigationStore, setComputersFrom, setScreen } = await import("./navigation-store");
-const { boardReturn, boardStore, setBoardReturn } = await import("../features/board/layout-store");
 const { resetPaneView, selectPane, sessionStore, setAgentChat, setFullTerminal, setTermSelect, applyPaneRead, setPaneFollow, setPaneUnread, setPaneRow } =
   await import("../features/session/session-store");
 const { adoptPaneCompose, composeStore, setComposeDraft, setComposeFocused, setComposeLive } = await import("../features/session/compose-store");
@@ -13,14 +12,12 @@ const { takeTransition } = await import("./transition");
 const restore = {
   screen: currentScreen(),
   computersFrom: computersFrom(),
-  boardReturn: boardReturn(),
 };
 
 afterEach(() => {
   takeTransition();
   setScreen(restore.screen);
   setComputersFrom(restore.computersFrom);
-  setBoardReturn(restore.boardReturn);
 });
 
 describe("navigation domain", () => {
@@ -49,7 +46,7 @@ describe("navigation domain", () => {
 
   test("an explicit transition and a plain move are both available to callers", () => {
     setScreen("home");
-    goToScreen("board", { transition: "expand", paneId: "p7" });
+    goToScreen("settings", { transition: "expand", paneId: "p7" });
     expect(takeTransition()).toBe("expand");
 
     goToScreen("home", { plain: true });
@@ -61,28 +58,10 @@ describe("navigation domain", () => {
     expect(navigationStore.get().screen).toBe("pane");
   });
 
-  test("leaving the pane returns to the board opening, otherwise to the list", () => {
-    setScreen("pane");
-    setBoardReturn(true);
-    leavePaneScreen();
-    expect(navigationStore.get().screen).toBe("board");
-    expect(boardStore.get().boardReturn).toBeFalse();
-
+  test("leaving the pane returns to the list", () => {
     setScreen("pane");
     leavePaneScreen();
     expect(navigationStore.get().screen).toBe("home");
-  });
-
-  test("headless leavePaneScreen publishes navigation and board return together", () => {
-    setScreen("pane");
-    setBoardReturn(true);
-    const seen: Array<{ screen: string; boardReturn: boolean }> = [];
-    const release = navigationStore.subscribe(() => {
-      seen.push({ screen: navigationStore.get().screen, boardReturn: boardStore.get().boardReturn });
-    });
-    leavePaneScreen();
-    release();
-    expect(seen).toEqual([{ screen: "board", boardReturn: false }]);
   });
 });
 

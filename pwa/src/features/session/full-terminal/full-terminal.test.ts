@@ -79,7 +79,7 @@ describe("complete-terminal chrome stays a distinct surface", () => {
     expect(source).toContain("document.fonts");
     expect(fitController).toContain("Math.floor(inner.width / cell.width)");
     expect(fitController).toContain("ptyCols(visibleCols, termFit(), targetCols)");
-    expect(fitController).toContain("panePtySize(openPaneId(), boardLayouts(), liveAgents())");
+    expect(fitController).toContain("panePtySize(openPaneId(), tabLayouts(), liveAgents())");
     expect(source).toContain("panXScroller");
     const host = await Bun.file(new URL("./full-terminal-host.tsx", import.meta.url)).text();
     expect(host).toContain("full-terminal-pan");

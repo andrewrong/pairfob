@@ -1,5 +1,5 @@
 /* --- Phone tab bar ---------------------------------------------------------------
-   Sessions / Board / Settings on the phone tab roots. The shell marks #app with
+   Sessions / Settings on the phone tab roots. The shell marks #app with
    `.tabs`; pages reserve the bar's height so their last row stays reachable.
    ------------------------------------------------------------------------------ */
 
@@ -64,4 +64,3 @@
 
 html:has(#app.tabs) { scroll-padding-bottom: calc(var(--tab-bar-h) + env(safe-area-inset-bottom, 0px) + 12px); }
 #app.tabs .page { padding-bottom: calc(var(--tab-bar-h) + env(safe-area-inset-bottom, 0px) + 24px); }
-#app.tabs.board .board-shell { padding-bottom: calc(var(--tab-bar-h) + env(safe-area-inset-bottom, 0px)); }

@@ -85,7 +85,6 @@ const { commitView } = await import("../src/app/host");
 const { mountApp, unmountApp, isAppMounted } = await import("../src/app/mount");
 const { disposeFullTerminal, getFullTerminalView, handleFullTerminalEvent, leaveFullTerminal } = await import("../src/features/session/full-terminal/full-terminal");
 const { guidedScrollController } = await import("../src/features/session/guided/guided-scroll");
-const { releaseBoardScroll } = await import("../src/pages/board/pane-scroll");
 const { renderTerminalShell, disposeTerminalShell } = await import("../qa/terminal-shell");
 const { registerSessionOwnerPreparer, sessionOwnerPreparer } = await import("../src/app/frame");
 const { registerSessionView } = await import("../src/features/session/register");
@@ -140,7 +139,6 @@ async function prepareScene(name: string): Promise<FixtureSession> {
   const shellOnly = isShellOnly(name);
   await act(async () => {
     guidedScrollController.dispose();
-    releaseBoardScroll();
     disposeFullTerminal();
     resetFixtureBaseline(session);
     await applyScene(name, session);
@@ -178,7 +176,7 @@ function assertPaneRoot(expectedPane: string): void {
 }
 
 test("every QA scene id + untitled built", () => {
-  expect(scenes.length).toBe(73);
+  expect(scenes.length).toBe(70);
   const seen = new Set<string>();
   for (const scene of scenes) {
     expect(seen.has(scene.name)).toBeFalse();
@@ -242,7 +240,7 @@ test("every scene renders through the App or its terminal shell fixture", async 
   }
   expect(failures).toEqual([]);
   expect(shellRendered).toEqual(["terminal-loading", "terminal-error"]);
-  expect(appRendered).toHaveLength(71);
+  expect(appRendered).toHaveLength(68);
   expect(appRendered.length + shellRendered.length).toBe(scenes.length);
 }, 180_000);
 
@@ -299,8 +297,8 @@ test("language switch re-renders visible copy through the same App", async () =>
     // Visible localized copy, not only the <html lang> attribute.
     const copy = document.body.textContent ?? "";
     // The phone tab bar carries the localized navigation copy.
-    expect(copy).toContain(t("tabs.board"));
-    expect(copy).toContain("Board");
+    expect(copy).toContain(t("tabs.sessions"));
+    expect(copy).toContain("Sessions");
     expect(copy).not.toContain("画板");
   } finally {
     await teardownScene(session, false);
@@ -356,6 +354,6 @@ test("scene names and descriptions are documented for the window.qa surface", ()
   const names = scenes.map((scene) => scene.name);
   expect(names).toContain("terminal-loading");
   expect(names).toContain("terminal-error");
-  expect(names.length).toBe(73);
+  expect(names.length).toBe(70);
   for (const scene of scenes) expect(scene.description).toBeTruthy();
 });

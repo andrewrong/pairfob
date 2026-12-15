@@ -14,7 +14,7 @@
  * are not domain state arrive as ports, so this module never reaches into another
  * slice's DOM, storage or paint loop.
  */
-import { resetBoardCatalog } from "../board/layout-store";
+import { resetLayouts } from "../dashboard/layout-store";
 import { clearCapabilities, setOperationBusy } from "../operations/capabilities-store";
 import { attachLiveSession } from "../computers/catalog-store";
 import {
@@ -32,7 +32,6 @@ export type RetirementPorts = {
   /** A parked compose draft belongs to the retired view incarnation. */
   bumpViewIncarnation(): void;
   clearAgentTraceCache(): void;
-  clearBoardPreviews(): void;
 };
 
 /** Domain writes only; callers wrap this in their own `batch` for a larger transaction. */
@@ -47,7 +46,7 @@ export function retireLiveDomains(): void {
   clearCapabilities();
   setOperationBusy(false);
   resetDashboard();
-  resetBoardCatalog();
+  resetLayouts();
   selectPane("");
   resetPaneView();
   resetObservationLifecycle();
@@ -56,7 +55,6 @@ export function retireLiveDomains(): void {
 export function resetLiveConnection(ports: RetirementPorts): void {
   ports.bumpViewIncarnation();
   ports.clearAgentTraceCache();
-  ports.clearBoardPreviews();
   batch(() => {
     retireLiveDomains();
   });

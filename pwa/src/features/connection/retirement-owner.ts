@@ -1,6 +1,5 @@
 import { clearAgentTraceCache } from "../../lib/agent-trace-cache";
 import { bumpViewIncarnation } from "../session/drafts/compose-drafts";
-import { clearBoardPreviews } from "../board/preview/store";
 import { resetLiveConnection, type RetirementPorts } from "./retirement";
 
 /**
@@ -15,7 +14,6 @@ import { resetLiveConnection, type RetirementPorts } from "./retirement";
 const ports: RetirementPorts = {
   bumpViewIncarnation,
   clearAgentTraceCache,
-  clearBoardPreviews,
 };
 
 /** Clear data that belongs to one established daemon session. Callers park drafts first. */

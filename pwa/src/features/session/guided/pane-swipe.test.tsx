@@ -20,7 +20,6 @@ import { setKeysExpanded, setListGroup, setListGroupCollapsed, listGroup, LIST_G
 import { setOperationBusy, applyCapabilities } from "../../operations/capabilities-store";
 import { attachLiveSession, setCredential, setComputers } from "../../computers/catalog-store";
 import { applySnapshot } from "../../dashboard/catalog-store";
-import { setBoardReturn } from "../../board/layout-store";
 import { goBackFromPane } from "../pane-actions";
 import { initSwipeBack } from "./pane-swipe";
 import type { LiveSession } from "../../../lib/protocol/client";
@@ -74,7 +73,6 @@ beforeEach(async () => {
   setScreen("pane");
   selectPane("p1");
   applyPaneRead("ready", "ready");
-  setBoardReturn(false);
   setFullTerminal(false);
   setAgentChat(false);
   setPaneRow(null);
@@ -133,7 +131,6 @@ afterEach(async () => {
   restoreMedia = () => {};
   act(() => {
     attachLiveSession(null);
-    setBoardReturn(false);
     setScreen("home");
   });
   scalarPrefState.restore();
@@ -318,13 +315,11 @@ test("disposing an active gesture unmounts HomeScreen bindings and removes app t
   expect(backs).toBe(0);
 });
 
-test("board return keeps its camera and reduced motion skips the borrowed list and delay", async () => {
-  setBoardReturn(true);
+test("reduced motion skips the borrowed list and delay", async () => {
   const root = drag();
-  expect(under()).toBeNull();
+  expect(under()).not.toBeNull();
   touch("touchcancel", 130, 20, root, 0);
   await tick(400);
-  setBoardReturn(false);
   const original = globalThis.matchMedia;
   globalThis.matchMedia = query => {
     const media = original(query);

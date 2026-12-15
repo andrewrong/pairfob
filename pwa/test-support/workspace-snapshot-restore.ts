@@ -1,5 +1,5 @@
+import { resetLayouts } from "../src/features/dashboard/layout-store";
 import { COMPLETION_SEEN_KEY, captureDashboardProjection, dashboardStore, reloadCompletionSeen, setRefreshBusy, type DashboardRecord } from "../src/features/dashboard/catalog-store";
-import { captureBoardProjection } from "../src/features/board/layout-store";
 import { currentDaemonId, currentDeviceId } from "../src/features/computers/catalog-store";
 import {
   PANE_COMPOSE_LIVE_KEY,
@@ -79,7 +79,6 @@ export class WorkspaceSnapshotRestorer {
   private seen: DashboardRecord["completionSeen"] = {};
   private refreshBusy = false;
   private dashboardRestore: (() => void) | null = null;
-  private boardRestore: (() => void) | null = null;
 
   /** Capture canonical maps AND raw preimages at the active daemon scope. */
   capture(): void {
@@ -99,7 +98,6 @@ export class WorkspaceSnapshotRestorer {
     this.seen = { ...dashboardStore.get().completionSeen };
     this.refreshBusy = dashboardStore.get().refreshBusy;
     this.dashboardRestore = captureDashboardProjection();
-    this.boardRestore = captureBoardProjection();
     this.captured = true;
   }
 
@@ -108,9 +106,8 @@ export class WorkspaceSnapshotRestorer {
     if (!this.captured) return;
     const real = globalThis.localStorage;
     this.dashboardRestore?.();
-    this.boardRestore?.();
+    resetLayouts();
     this.dashboardRestore = null;
-    this.boardRestore = null;
     for (const [key, value] of this.raw) {
       if (value === null) real.removeItem(key);
       else real.setItem(key, value);

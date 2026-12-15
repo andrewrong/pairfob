@@ -1,6 +1,6 @@
 import { resetBoardTestDOM } from "../../../test-support/dom";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { resetBoardCatalog } from "../board/layout-store";
+import { resetLayouts } from "../dashboard/layout-store";
 import { applyCapabilities, capabilityEnabled, clearCapabilities, operationBusy, setOperationBusy } from "../operations/capabilities-store";
 import { attachLiveSession, liveSession } from "../computers/catalog-store";
 import {
@@ -23,7 +23,6 @@ function portsSpy() {
   const ports: RetirementPorts = {
     bumpViewIncarnation: () => calls.push("incarnation"),
     clearAgentTraceCache: () => calls.push("traceCache"),
-    clearBoardPreviews: () => calls.push("previews"),
   };
   return { calls, ports };
 }
@@ -84,7 +83,7 @@ afterEach(() => {
   while (releases.length) releases.pop()!();
   attachLiveSession(null);
   resetPaneView();
-  resetBoardCatalog();
+  resetLayouts();
   clearCapabilities();
   setOperationBusy(false);
   setTransportSwitching(false);
@@ -112,7 +111,7 @@ describe("session retirement", () => {
     expect(snapshotIsPending()).toBe(false);
     expect(sessionStore.get().paneReadBusy).toBe(false);
     expect(networkOnline()).toBe(true);
-    expect(calls).toEqual(["incarnation", "traceCache", "previews"]);
+    expect(calls).toEqual(["incarnation", "traceCache"]);
 
     // One transaction: no domain publishes twice for a single retirement.
     for (const [domain, count] of Object.entries(publishes)) {
@@ -137,7 +136,7 @@ describe("session retirement", () => {
     const second = portsSpy();
     resetLiveConnection(second.ports);
     expect(liveSession()).toBeNull();
-    expect(second.calls).toEqual(["incarnation", "traceCache", "previews"]);
+    expect(second.calls).toEqual(["incarnation", "traceCache"]);
     for (const [domain, count] of Object.entries(publishes)) {
       expect([domain, count <= 1]).toEqual([domain, true]);
     }

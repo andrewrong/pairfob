@@ -24,7 +24,6 @@ import {
   setTermSelect,
 } from "../features/session/session-store";
 import { setComposeLive } from "../features/session/compose-store";
-import { setBoardReturn } from "../features/board/layout-store";
 import { setListGroup, listGroup, LIST_GROUP_KEY } from "../features/settings/preferences-store";
 import { applyRuntimeIdentity, runtimeStore } from "../features/connection/runtime-store";
 import { type ListGroup } from "../lib/ranking";
@@ -98,7 +97,6 @@ beforeEach(async () => {
   setTermSelect(false);
   setNetworkOnline(true);
   setOperationBusy(false);
-  setBoardReturn(false);
   applyCapabilities({ ...NO_OPERATION_CAPABILITIES }, []);
   setListGroup("flat");
   replaceAgentsFromSnapshot({

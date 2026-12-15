@@ -1,7 +1,7 @@
 import type { FitAddon } from "@xterm/addon-fit";
 import type { Terminal } from "@xterm/xterm";
 
-import { boardLayouts } from "../../board/layout-store";
+import { tabLayouts } from "../../dashboard/layout-store";
 import { liveAgents } from "../../dashboard/catalog-store";
 import { openPaneId } from "../session-store";
 import { termCols, termFit, termFontPx } from "../../settings/preferences-store";
@@ -108,7 +108,7 @@ export function fitFullTerminal(args: {
     TERMINAL_MIN_COLS,
     TERMINAL_MAX_COLS,
   );
-  const paneSize = panePtySize(openPaneId(), boardLayouts(), liveAgents());
+  const paneSize = panePtySize(openPaneId(), tabLayouts(), liveAgents());
   const targetCols = paneSize ? clamp(paneSize.cols, TERMINAL_MIN_COLS, TERMINAL_MAX_COLS) : termCols();
   const targetRows = paneSize ? clamp(paneSize.rows, TERMINAL_MIN_ROWS, TERMINAL_MAX_ROWS) : null;
   let remoteGrid = args.remoteGrid;

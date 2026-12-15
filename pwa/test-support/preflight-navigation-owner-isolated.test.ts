@@ -106,7 +106,6 @@ const { setComposeLive, setComposeDraft } = await import("../src/features/sessio
 const { applyTrace, clearPendingTurn, setTraceLoadState } = await import("../src/features/session/chat/trace-store");
 const { chatStore } = await import("../src/features/session/chat/trace-store");
 const { setDefaultTermMode, setPaneTermMode } = await import("../src/features/settings/preferences-store");
-const { setBoardReturn } = await import("../src/features/board/layout-store");
 const { visibleNotice } = await import("../src/app/notices-store");
 
 type ProbeCard = Omit<import("../src/lib/dashboard").AgentCard, "status"> & { status: "idle" };
@@ -146,7 +145,7 @@ function boot(live: ProbeSession = session(), full = true): ProbeSession {
       setFullTerminal(full); setAgentChat(false); setComposeLive(false); setTermSelect(false);
       setNetworkOnline(true); setCredential(null);
       setOperationBusy(false);
-      setDefaultTermMode("guided"); setBoardReturn(false);
+      setDefaultTermMode("guided");
       applyCapabilities({ ...NO_OPERATION_CAPABILITIES, create_tab: true }, []);
       attachLiveSession(live);
       replaceAgentsFromSnapshot({

@@ -41,7 +41,6 @@ function RailTopActions({ view, actions }: { view: HerdViewModel; actions: HerdA
       {view.computers && (
         <Button className="text-link" onClick={actions.openComputers}>{view.computers.label}</Button>
       )}
-      <Button className="text-link" onClick={actions.openBoard}>{view.board.label}</Button>
       <Button className="text-link" onClick={actions.openSettings}>{view.settings.label}</Button>
     </TopbarActions>
   );
@@ -82,7 +81,7 @@ function useMinuteTick(): void {
  *
  * The phone page is the option B header (computer title, grouping button, the
  * "needs you" strip), the list and the floating create button; the tab bar
- * outside it reaches Board and Settings. The desktop rail keeps its compact top
+ * outside it reaches Settings. The desktop rail keeps its compact top
  * bar and status line, and deliberately shows no app notice because the desk
  * main pane owns notices for the open session.
  */

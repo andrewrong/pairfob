@@ -19,7 +19,6 @@ import type { AgentCard, ListGroup } from "../../../lib/ranking";
 export type ObjectMenuKind =
   | "pin"
   | "newTabBeside"
-  | "openBoard"
   | "renamePane"
   | "closePane"
   | "renameTab"
@@ -53,7 +52,6 @@ export function paneMenuModel(input: {
     { kind: "pin", label: t(input.pinned ? "menu.unpin" : "menu.pin") },
   ];
   if (agent.workspaceId && input.createTab) items.push({ kind: "newTabBeside", label: t("menu.newTabBeside") });
-  if (agent.workspaceId) items.push({ kind: "openBoard", label: t("menu.board") });
   items.push({ kind: "renamePane", label: t("menu.renamePane") });
   items.push({ kind: "closePane", label: t("op.closePane"), danger: true });
   if (visibleTabLabel(agent.tabLabel) || split) items.push({ kind: "renameTab", label: t("menu.renameTab") });
@@ -76,8 +74,6 @@ export function workspaceMenuModel(input: { agent: AgentCard; createTab: boolean
   if (!agent.workspaceId) return null;
   const items: ObjectMenuItem[] = [];
   if (input.createTab) items.push({ kind: "newTabInWorkspace", label: t("menu.newTabInWorkspace") });
-  // Switches to the Board tab with this workspace selected.
-  items.push({ kind: "openBoard", label: t("menu.openInBoard") });
   items.push({ kind: "renameWorkspace", label: t("menu.renameWorkspace") });
   items.push({ kind: "closeWorkspace", label: t("op.closeWorkspace"), danger: true });
   return { title: agent.workspaceLabel || t("workspace.unnamed"), facts: [], items };

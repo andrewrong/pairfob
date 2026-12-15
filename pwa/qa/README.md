@@ -12,7 +12,7 @@ URLs (replace server port as needed):
 - `/qa/index.html?scene=connect-manual&lang=en`
 - `/qa/index.html?scene=guided-ime&lang=zh`
 - `/qa/index.html?scene=guided-attachments&lang=zh` and `guided-attachments-relay`: the attachment tray above the guided dock. The first seeds an in-body image, a ready (compressed) photo, an uploading file, a failed file and a restored, paused upload; the relay scene seeds fresh picks waiting for a direct connection (tap 连接 to switch the fixture to P2P and watch them upload). Every scene starts with an empty tray, an in-memory journal and a local fixture transfer port (`qa/attachments.ts`), so 📎 and paste upload in a few steps without a computer.
-- `/qa/index.html?scene=home-busy&lang=zh` and `board-busy`: a busy computer (six workspaces, a dozen agent kinds, plain terminals, multi-pane tabs with per-pane screens) from `qa/demo-data.ts`. Other scenes keep the baseline `qa/data.ts` snapshot so saved parity screenshots stay comparable.
+- `/qa/index.html?scene=home-busy&lang=zh`: a busy computer (six workspaces, a dozen agent kinds, plain terminals, multi-pane tabs with per-pane screens) from `qa/demo-data.ts`. Other scenes keep the baseline `qa/data.ts` snapshot so saved parity screenshots stay comparable.
 
 Styles load from `/src/style.scss` plus the Tailwind entry. The optional `style` query override accepts only a local `/src/*.scss` source path.
 

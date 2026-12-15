@@ -1,8 +1,6 @@
 export const SNAPSHOT_FALLBACK_MS = 15_000;
 export const PANE_READ_FALLBACK_MS = 1_500;
 export const AGENT_TRACE_IDLE_MS = 10_000;
-/** Board previews are informational; pokes still refresh them immediately. */
-export const BOARD_PREVIEW_FALLBACK_MS = 15_000;
 
 export const PANE_BACKOFF_MID_MS = 3_000;
 export const PANE_BACKOFF_MAX_MS = 6_000;
@@ -20,10 +18,8 @@ function backoffDelayMs(unchangedReads: number): number {
 export function panePollDelayMs(
   agentChat: boolean,
   agentWorking: boolean,
-  board = false,
   unchangedReads = 0,
 ): number {
-  if (board) return BOARD_PREVIEW_FALLBACK_MS;
   if (agentWorking) return PANE_READ_FALLBACK_MS;
   return agentChat ? AGENT_TRACE_IDLE_MS : backoffDelayMs(unchangedReads);
 }
@@ -51,7 +47,7 @@ export type PokeRefreshKind = "runtime" | "snapshot" | "paneread" | "trace" | "i
  * other panes whose cards remain visible in the desktop sidebar.
  */
 export function pokeRefreshAction(
-  screen: "home" | "pane" | "workspace" | "settings" | "computers" | "board",
+  screen: "home" | "pane" | "workspace" | "settings" | "computers",
   openPaneId: string,
   pokePaneId?: string,
   reason?: string,
