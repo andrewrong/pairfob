@@ -1,13 +1,8 @@
 package daemon
 
 import (
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"os"
-	"pairfob/internal/audit"
-	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -167,53 +162,4 @@ func TestHealthReplyCannotEscapeRetiredEpoch(t *testing.T) {
 	if sends != 0 {
 		t.Fatal("retired epoch sent a health response")
 	}
-}
-
-func TestHealthAuditConcurrentWithTransportCommit(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "health.jsonl")
-	logger, err := audit.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer logger.Close()
-	auditSeen := func() bool {
-		data, _ := os.ReadFile(path)
-		return strings.Contains(string(data), `"op":"health_ping"`)
-	}
-	// The ping worker skips a ping once the epoch is retired, so run rounds
-	// until one has produced its audit line instead of betting on a fixed count.
-	deadline := time.Now().Add(10 * time.Second)
-	for i := 0; i < 20 || (!auditSeen() && time.Now().Before(deadline)); i++ {
-		e, s, send, _ := pingSession(t, runtime.NewFake())
-		e.Audit = logger
-		newRoute := [16]byte{2}
-		key := randomTestBytes(t, 32)
-		direct, _ := mux.NewPipePair(16)
-		candidate := &sess{routeID: newRoute, state: "upgrade_ready", transport: "p2p", link: direct,
-			upgradeFrom: s.routeID, attemptID: "p2p_0123456789abcdef",
-			c2s: &aead.Direction{Key: append([]byte(nil), key...), Dir: aead.DirClient},
-			s2c: &aead.Direction{Key: append([]byte(nil), key...), Dir: aead.DirServer}, rpcStop: make(chan struct{}),
-		}
-		e.sessions[newRoute] = candidate
-		send("health", "Ping")
-		done := make(chan struct{})
-		go func() { defer close(done); e.runSessionPing(s) }()
-		params, _ := json.Marshal(transportCommitParams{AttemptID: candidate.attemptID, RouteID: hex.EncodeToString(newRoute[:])})
-		e.rpcTransportCommit(s, "commit", params)
-		stopSessionRPC(s)
-		<-done
-		e.mu.Lock()
-		committed := s.routeID == newRoute
-		e.mu.Unlock()
-		if !committed {
-			t.Fatal("transport commit failed")
-		}
-	}
-	for time.Now().Before(deadline) {
-		if auditSeen() {
-			return
-		}
-		time.Sleep(time.Millisecond)
-	}
-	t.Fatal("health audit branch was not exercised")
 }

@@ -51,19 +51,6 @@
       "type": "integer",
       "minimum": 1
     },
-    "transportAttemptId": {
-      "type": "string",
-      "pattern": "^p2p_[A-Za-z0-9_-]{16,64}$"
-    },
-    "transportRouteId": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{32}$"
-    },
-    "sessionDescription": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 65536
-    },
     "path": {
       "type": "string",
       "minLength": 1,
@@ -730,26 +717,6 @@
       },
       "additionalProperties": false
     },
-    "transportOfferResult": {
-      "type": "object",
-      "required": ["attempt_id", "route_id", "sdp"],
-      "properties": {
-        "attempt_id": { "$ref": "#/$defs/transportAttemptId" },
-        "route_id": { "$ref": "#/$defs/transportRouteId" },
-        "sdp": { "$ref": "#/$defs/sessionDescription" }
-      },
-      "additionalProperties": false
-    },
-    "transportCommitResult": {
-      "type": "object",
-      "required": ["attempt_id", "route_id", "transport"],
-      "properties": {
-        "attempt_id": { "$ref": "#/$defs/transportAttemptId" },
-        "route_id": { "$ref": "#/$defs/transportRouteId" },
-        "transport": { "const": "webrtc" }
-      },
-      "additionalProperties": false
-    },
     "agentInspectResult": {
       "type": "object",
       "required": ["status", "screen_detection_skipped", "rules"],
@@ -833,9 +800,6 @@
             "TerminalResize",
             "TerminalScroll",
             "TerminalClose",
-            "TransportOffer",
-            "TransportCommit",
-            "TransportRestart",
             "TranscribeAudio"
           ]
         },
@@ -1901,38 +1865,6 @@
           }
         },
         {
-          "if": { "properties": { "op": { "const": "TransportOffer" } } },
-          "then": {
-            "properties": {
-              "params": {
-                "type": "object",
-                "required": ["attempt_id", "sdp"],
-                "properties": {
-                  "attempt_id": { "$ref": "#/$defs/transportAttemptId" },
-                  "sdp": { "$ref": "#/$defs/sessionDescription" }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        {
-          "if": { "properties": { "op": { "const": "TransportCommit" } } },
-          "then": {
-            "properties": {
-              "params": {
-                "type": "object",
-                "required": ["attempt_id", "route_id"],
-                "properties": {
-                  "attempt_id": { "$ref": "#/$defs/transportAttemptId" },
-                  "route_id": { "$ref": "#/$defs/transportRouteId" }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        {
           "if": { "properties": { "op": { "const": "TranscribeAudio" } } },
           "then": {
             "properties": {
@@ -1950,22 +1882,6 @@
                     },
                     "additionalProperties": false
                   }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        {
-          "if": { "properties": { "op": { "const": "TransportRestart" } } },
-          "then": {
-            "properties": {
-              "params": {
-                "type": "object",
-                "required": ["attempt_id", "sdp"],
-                "properties": {
-                  "attempt_id": { "$ref": "#/$defs/transportAttemptId" },
-                  "sdp": { "$ref": "#/$defs/sessionDescription" }
                 },
                 "additionalProperties": false
               }

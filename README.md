@@ -63,7 +63,7 @@ installation may also be blocked; use the phone's system camera for the QR.
   hardened with Argon2id.
 - **Keys** live only on the computer and the paired device.
 - **Private network.** Phone and computer communicate through your Tailscale
-  tailnet; there is no Pairfob relay or WebRTC fallback.
+  tailnet; there is no Pairfob relay.
 - **Herdr stays local.** Pairfob connects to Herdr through its local socket;
   the phone reaches only the Pairfob listener on the tailnet.
 
