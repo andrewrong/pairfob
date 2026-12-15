@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { t } from "../../lib/i18n";
 import { ComputersContent } from "../../pages/computers/computers-page";
 import { HomeRail } from "../../pages/home";
-import { QuotaContent } from "../../pages/quota/quota-page";
 import { SettingsContent } from "../../pages/settings/settings-page";
 import { AppNotice } from "../notice";
 import type { DeskPage } from "../layout";
@@ -12,7 +11,7 @@ import type { DeskPage } from "../layout";
  *
  * The desk layout is application composition: the subscribed herd rail beside a
  * main column. Which page fills the main column is the prepared layout's
- * `deskPage` (settings / quota / computers), else the displayed session child
+ * `deskPage` (settings / computers), else the displayed session child
  * `<App/>` hands in, else the pick prompt. The shell reads that one typed
  * descriptor — never the whole state record, and never the paint bridge.
  *
@@ -26,7 +25,6 @@ export function DeskShell({ deskPage, children }: { deskPage: DeskPage; children
     <HomeRail />
     <section key={deskPage ?? "main"} className={`main${settings ? " main-settings" : ""}`}>
       {deskPage === "settings" ? <SettingsContent withBack />
-        : deskPage === "quota" ? <QuotaContent />
         : deskPage === "computers" ? <ComputersContent withBack />
         : children ?? <>
           <AppNotice />

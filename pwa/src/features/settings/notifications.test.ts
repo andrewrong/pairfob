@@ -219,7 +219,7 @@ test("the missing-navigation publication cannot overwrite a replacement owner's 
   // navigates and publishes; the case must not rely on a previous test leaving
   // the screen off home (the afterEach restores it to home by named action,
   // and the navigation record is only the canonical screen, not a registry).
-  setScreen("quota");
+  setScreen("computers");
   captureNotify(scanDaemonId, "gone");
   let fired = false;
   const stop = navigationStore.subscribe(() => {

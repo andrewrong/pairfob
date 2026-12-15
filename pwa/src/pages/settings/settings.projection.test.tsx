@@ -82,7 +82,7 @@ function mountSettingsLive(): void {
         psk: new Uint8Array(32), daemonPk: new Uint8Array(32),
         endpointOrigin: "https://pairfob.com", fp: "fp", label: "Phone", createdAt: 1,
       } as never);
-      attachLiveSession({ isConnected: () => true, listDevices: async () => ({ devices: [] }), getConfig: async () => ({ capabilities: {} }), agentQuota: async () => [] } as never);
+      attachLiveSession({ isConnected: () => true, listDevices: async () => ({ devices: [] }), getConfig: async () => ({ capabilities: {} }) } as never);
       applyRuntimeIdentity({ herdHost: "Test Host", runtimeKind: "fake" });
       applySnapshot({
         workspaces: [{ workspace_id: "w", label: "demo" }],

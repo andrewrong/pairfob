@@ -10,7 +10,6 @@ import { t } from "../../lib/i18n";
 import { bindSessionOwnerFromLive } from "../../features/session/bind-live";
 import { applyComposeDraft, bumpViewIncarnation, parkComposeView } from "../session/drafts/compose-drafts";
 import { isDesk } from "../../app/viewport";
-import { refreshAgentQuota } from "../agent-quota/actions";
 import { setSettingsSection, type SettingsSection } from "./settings-section";
 
 /**
@@ -66,7 +65,6 @@ export function leaveSettings(): void {
 }
 
 export async function refreshSettings(): Promise<void> {
-  void refreshAgentQuota();
   const session = liveSession();
   const request = beginSettingsRead();
   if (!session || !settingsReadStillOwned(request, session)) {

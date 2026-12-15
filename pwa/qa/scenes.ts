@@ -27,7 +27,6 @@ import { clearNotice, showError } from "../src/app/notices-store";
 import { resetComposeDrafts } from "../src/features/session/drafts/compose-drafts";
 import { clearBoardPreviews } from "../src/features/board/preview/store";
 import { refreshBoardPreviews } from "../src/features/board/preview/refresh";
-import { setQuotaSnapshot } from "../src/features/agent-quota/store";
 import {
   clearWorkspacePendingReveal, enterWorkspace, loadDirectory, loadGitDiff, loadWorkspaceFile, setWorkspaceError,
   showWorkspaceTab, WORKSPACE_PENDING_DELAY_MS,
@@ -87,9 +86,6 @@ export const scenes: FixtureScene[] = [
   { name: "settings-devices", description: "Self, offline and revoked device rows" },
   { name: "settings-loading", description: "Settings pending state" },
   { name: "settings-error", description: "Device and push configuration errors" },
-  { name: "quota", description: "Available, unlimited, stale and unavailable quotas" },
-  { name: "quota-loading", description: "Quota loading state" },
-  { name: "quota-error", description: "Quota unavailable/error state" },
   { name: "board", description: "Weighted split layout with ANSI previews" },
   { name: "board-empty", description: "Board without workspaces" },
   { name: "board-busy", description: "Busy computer board: multi-pane tabs with per-pane previews" },
@@ -251,7 +247,6 @@ export function resetFixtureBaseline(session: FixtureSession): void {
   applyCapabilities(allCapabilities() as typeof NO_OPERATION_CAPABILITIES, AGENT_KINDS);
   setOperationBusy(false);
   clearNotice();
-  setQuotaSnapshot(session.live, { loading: false, items: data.quotas(), error: "" });
 }
 
 export async function applyScene(name: string, session: FixtureSession): Promise<void> {
@@ -331,11 +326,6 @@ export async function applyScene(name: string, session: FixtureSession): Promise
     if (name === "settings-devices") applyDeviceList(data.devices());
     if (name === "settings-loading") { applyDeviceList([]); beginSettingsRead(); }
     if (name === "settings-error") { setDevicesError(t("err.devicesLoad")); }
-  }
-  if (name.startsWith("quota")) {
-    setScreen("quota");
-    setQuotaSnapshot(session.live, { loading: name === "quota-loading", items: name === "quota" ? data.quotas() : null,
-      error: name === "quota-error" ? "quota.failed" : "" });
   }
   if (name.startsWith("board")) {
     setScreen("board");

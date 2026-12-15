@@ -284,8 +284,6 @@ func (e *Engine) dispatch(s *sess, id, op string, params json.RawMessage) {
 		e.rpcPing(s, id, params)
 	case "AgentInspect":
 		e.rpcAgentInspect(s, id, params)
-	case "AgentQuota":
-		go e.rpcAgentQuota(s, id, params)
 	case "GetConfig":
 		e.rpcGetConfig(s, id, params)
 	case "Snapshot":

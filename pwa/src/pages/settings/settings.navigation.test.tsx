@@ -89,7 +89,6 @@ function bootHome(): void {
         isConnected: () => true,
         listDevices: async () => ({ devices: [] }),
         getConfig: async () => ({ capabilities: {} }),
-        agentQuota: async () => [],
       } as never);
     });
     mountApp();

@@ -354,7 +354,7 @@ export async function openPaneWithOwner(paneId: string, source?: HTMLElement | n
     resolvedTermMode: resolvedPaneTermMode,
     queuedKind,
     nextTransition: (kind, id) => nextTransition(kind as "fade" | "push" | "pop" | "expand", id),
-    transitionFor: (from, to) => transitionFor(from as "home" | "pane" | "workspace" | "settings" | "quota" | "computers" | "board", to as "pane"),
+    transitionFor: (from, to) => transitionFor(from as "home" | "pane" | "workspace" | "settings" | "computers" | "board", to as "pane"),
     currentScreen,
     isFullTerminal,
     findAgent: (id) => dashboardStore.get().agents.find((item) => item.paneId === id),
