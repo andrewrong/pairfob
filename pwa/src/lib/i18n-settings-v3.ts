@@ -1,4 +1,4 @@
-/** Settings v3: the computer panel, inline defaults, notification steps, the computer page and quota meters. Chinese is the source; English must cover the same keys. */
+/** Settings v3: the computer panel, inline defaults, notification steps, the computer page. Chinese is the source; English must cover the same keys. */
 export const zhSettingsV3 = {
   "set.linkPhone": "这台手机",
   "set.linkComputer": "电脑",
@@ -47,21 +47,6 @@ export const zhSettingsV3 = {
   "set.done": "完成",
   "set.connect": "连接",
   "set.connecting": "连接中…",
-  "quota.updatedAgo": "{when}更新",
-  "quota.updatedJustNow": "刚刚更新",
-  "quota.span.days": "{count} 天",
-  "quota.span.hours": "{count} 小时",
-  "quota.span.minutes": "{count} 分钟",
-  "quota.allRow": "全部余量",
-  "quota.noDataCount": "{n} 个无数据",
-  "quota.noDataGroup": "无数据",
-  "quota.resetIn.minutes": "{n} 分钟后重置",
-  "quota.resetIn.hours": "{n} 小时后重置",
-  "quota.resetIn.days": "{n} 天后重置",
-  "quota.resetSoon": "即将重置",
-  "quota.staleTag": "已过期",
-  "quota.staleRow": "数据已过期，点右上角刷新重新获取。",
-  "quota.meterAria": "{name} {window}：剩余 {percent}%",
 };
 
 export const enSettingsV3: { [K in keyof typeof zhSettingsV3]: string } = {
@@ -112,19 +97,4 @@ export const enSettingsV3: { [K in keyof typeof zhSettingsV3]: string } = {
   "set.done": "Done",
   "set.connect": "Connect",
   "set.connecting": "Connecting…",
-  "quota.updatedAgo": "Updated {when}",
-  "quota.updatedJustNow": "Updated just now",
-  "quota.span.days": "{count}-day",
-  "quota.span.hours": "{count}-hour",
-  "quota.span.minutes": "{count}-minute",
-  "quota.allRow": "All quota",
-  "quota.noDataCount": "{n} without data",
-  "quota.noDataGroup": "No data",
-  "quota.resetIn.minutes": "Resets in {n} min",
-  "quota.resetIn.hours": "Resets in {n} h",
-  "quota.resetIn.days": "Resets in {n} d",
-  "quota.resetSoon": "Resets soon",
-  "quota.staleTag": "Stale",
-  "quota.staleRow": "The data is stale. Refresh at the top right.",
-  "quota.meterAria": "{name} {window}: {percent}% left",
 };

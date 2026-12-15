@@ -73,7 +73,7 @@ describe("composition selection", () => {
   });
 
   test("the desk main column shows the settings family instead of the pane", () => {
-    for (const screen of ["settings", "quota", "computers"] as const) {
+    for (const screen of ["settings", "computers"] as const) {
       const desk = computeLayout(input({ screen, desk: true, hasSelectedPane: true }));
       expect(desk.mode).toBe("desk");
       expect(desk.deskPage).toBe(screen);
@@ -84,7 +84,6 @@ describe("composition selection", () => {
 
   test("a phone renders one page at a time", () => {
     expect(computeLayout(input({ screen: "settings" })).mode).toBe("settings");
-    expect(computeLayout(input({ screen: "quota" })).mode).toBe("quota");
     expect(computeLayout(input({ screen: "computers" })).mode).toBe("computers");
     expect(computeLayout(input({ screen: "pane" })).mode).toBe("pane");
     expect(computeLayout(input({ screen: "pane", agentChat: true })).mode).toBe("chat");
@@ -121,7 +120,6 @@ describe("phone tab roots", () => {
     expect(computeLayout(input({ screen: "board" })).shell.tabs).toBeTrue();
     expect(computeLayout(input({ screen: "settings" })).shell.tabs).toBeTrue();
     expect(computeLayout(input({ screen: "pane" })).shell.tabs).toBeFalse();
-    expect(computeLayout(input({ screen: "quota" })).shell.tabs).toBeFalse();
     expect(computeLayout(input({ screen: "computers" })).shell.tabs).toBeFalse();
     expect(computeLayout(input({ screen: "workspace" })).shell.tabs).toBeFalse();
   });

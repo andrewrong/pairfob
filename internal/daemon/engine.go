@@ -200,8 +200,6 @@ type Engine struct {
 	operationSeq uint64
 
 	reads       observeGroup
-	quotas      quotaCache
-	QuotaReader func(context.Context) []runtimeapi.AgentQuota
 
 	media            *mediaRegistry
 	mediaTestHold    <-chan struct{}

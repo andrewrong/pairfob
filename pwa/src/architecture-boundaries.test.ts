@@ -63,21 +63,6 @@ const layers: LayerPolicy[] = [
     exclude: ["features/operations/controller", "features/operations/owner", "features/operations/run"],
   },
   {
-    // Quota model, snapshot store and views. `actions.ts` is the feature's one
-    // connected adapter: it reads the legacy facade and owns the in-flight and
-    // stale-session guards, so nothing else here has to.
-    name: "features/agent-quota",
-    root: "features/agent-quota",
-    allowedRoots: ["features/agent-quota/", "shared/", "lib/"],
-    // The domain store primitive lives in shared/model (under the allowed shared
-    // root), so the feature adopts the detach/freeze contract instead of
-    // hand-rolling one. Nothing under app/ is reachable.
-    allowedModules: [],
-    prohibitedModules: applicationModules,
-    prohibitedRoots: ["ui/", "pages/", "app/"],
-    exclude: ["features/agent-quota/actions"],
-  },
-  {
     // Runtime-status model. `runtime-status.ts` is the connected adapter that
     // reads the current session; the model takes explicit inputs. The
     // connection controllers (lifecycle, observation, openPane, controller,
@@ -105,18 +90,6 @@ const layers: LayerPolicy[] = [
       "features/connection/session-events",
       "features/connection/snapshot",
     ],
-  },
-  {
-    // A page composes features and shared UI, and reads the core domain layer.
-    // The domain layer is declared opaque because its internal boundaries are
-    // core's own audited responsibility.
-    name: "pages/quota",
-    root: "pages/quota",
-    allowedRoots: ["pages/quota/", "features/", "shared/", "lib/", "app/"],
-    allowedModules: [],
-    prohibitedModules: controllerModules,
-    prohibitedRoots: ["ui/"],
-    opaque: ["app/"],
   },
   {
     // Computer catalog projection, session pool and list view. `actions.ts` is
@@ -187,7 +160,7 @@ const layers: LayerPolicy[] = [
   {
     name: "pages/settings",
     root: "pages/settings",
-    allowedRoots: ["pages/settings/", "pages/quota/", "features/", "shared/", "lib/", "app/"],
+    allowedRoots: ["pages/settings/", "features/", "shared/", "lib/", "app/"],
     allowedModules: [
       "compose-drafts", "viewport", "ui/react/chrome", "live", "state",
       "live-operations", "mutations",
@@ -275,7 +248,6 @@ describe("architecture layer boundaries", () => {
       "features/operations/owner",
       "features/operations/run",
     ]);
-    expect(connectedAdapters("features/agent-quota")).toEqual(["features/agent-quota/actions"]);
     expect(connectedAdapters("features/connection")).toEqual([
       "features/connection/controller",
       "features/connection/generations",
@@ -300,9 +272,6 @@ describe("architecture layer boundaries", () => {
   });
 
   test("a page touches the retired legacy paint adapter only where it declares", () => {
-    const quota = layers.find(layer => layer.name === "pages/quota");
-    expect(quota?.opaque?.slice().sort()).toEqual(["app/"]);
-    expect(quota?.allowedModules).toEqual(LEGACY_PAGE_ADAPTER);
     // Name every page file that still reaches the retired paint adapter directly.
     // dependencyIds drops unresolved targets (module-graph 96-116), so a page
     // importing the now-deleted ../../paint would vanish from that list. Check the
@@ -315,7 +284,7 @@ describe("architecture layer boundaries", () => {
         const target = resolve(dirname(file), specifier).replace(/\.[jt]sx?$/, "");
         return moduleId(sourceRoot, target) === "paint";
       });
-    const readers = ["pages/quota", "pages/computers", "pages/connect", "pages/settings"].flatMap(sub => productionModules(sourceRoot, sub)
+    const readers = ["pages/computers", "pages/connect", "pages/settings"].flatMap(sub => productionModules(sourceRoot, sub)
       .filter(file => reachesPaint(file) || dependencyIds(sourceRoot, file).some(dep => dep === "paint"))
       .map(file => moduleId(sourceRoot, file)))
       .sort();

@@ -1,6 +1,5 @@
 import type { RecoveryClock } from "./recovery-diagnostics";
 import type { AgentInspection } from "../agent-inspect";
-import type { AgentQuota } from "../agent-quota";
 import type {
   AgentTracePage,
   AgentTraceDetail,
@@ -69,7 +68,6 @@ export type LiveSession = {
   connectionRecovery?: () => RecoveryClock | undefined;
   ping: (t: number) => Promise<unknown>;
   agentInspect?: (paneId: string) => Promise<AgentInspection>;
-  agentQuota: () => Promise<AgentQuota[]>;
   getConfig: () => Promise<Record<string, unknown>>;
   snapshot: () => Promise<Record<string, unknown>>;
   paneRead: (paneId: string, lines?: number, format?: "ansi" | "text") => Promise<{ text: string; truncated?: boolean; hash?: string }>;

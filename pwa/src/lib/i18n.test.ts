@@ -29,9 +29,8 @@ describe("i18n catalogs", () => {
     expect(t("boot.connecting", { name: "desk" })).toBe("正在连回desk…");
   });
 
-  test("catalog resolves quota and terminal copy", () => {
+  test("catalog resolves terminal copy", () => {
     setLang("en");
-    expect(t("quota.window.premium")).toBe("Premium interactions");
     expect(t("ft.webglLost")).toContain("WebGL");
   });
 });

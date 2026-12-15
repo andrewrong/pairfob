@@ -52,8 +52,6 @@ install the older release. They need a new published binary for direct mode.
   computer supports them.
 - **Several computers, several devices.** One phone can switch between
   computers; each computer can have several paired devices.
-- **Keep an eye on quota.** Subscription allowance for Codex, Claude Code,
-  Copilot, Cursor, Grok and more, collected on the computer.
 
 The phone UI speaks English and 中文. On this direct HTTP address, attachment upload
 is unavailable. Browser camera scanning and PWA
@@ -95,7 +93,6 @@ pairfob list                # paired devices
 pairfob forget 1            # unpair by index or name
 pairfob doctor              # diagnose this computer (never changes anything)
 pairfob setup               # check, optionally install, and start Herdr
-pairfob quota-setup-claude  # enable Claude subscription quota collection
 pairfob service status      # login service: start / stop / restart / install / uninstall
 ```
 

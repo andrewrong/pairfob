@@ -74,7 +74,7 @@ func TestRPCSchemaListsExactSurface(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantOps := []string{
-		"Ping", "GetConfig", "AgentQuota", "AgentInspect", "Snapshot", "PaneRead", "SendText", "SendKeys",
+		"Ping", "GetConfig", "AgentInspect", "Snapshot", "PaneRead", "SendText", "SendKeys",
 		"RevokeDevice", "ListDevices", "History", "AgentTrace", "AgentTraceSummary", "AgentTraceDetail", "RenamePane",
 		"RenameTab", "RenameWorkspace", "ClosePane", "CloseTab", "CloseWorkspace",
 		"CreateConversation", "CreateTab", "SplitPane", "PromptAgent", "ListWorktrees",
@@ -249,14 +249,6 @@ func TestRPCSchemaListsExactSurface(t *testing.T) {
 	requireExactObjectFields(t, schema.Defs, "agentInspectResult", []string{"status", "manifest_source", "manifest_version", "matched_rule", "fallback_reason", "skipped_reason", "warning", "screen_detection_skipped", "rules"}, []string{"status", "screen_detection_skipped", "rules"})
 	requireExactObject(t, paramsByOp, "TranscribeAudio", []string{"upload_id"})
 	requireExactObject(t, schema.Defs, "transcribeAudioResult", []string{"text"})
-	quotaParams := paramsByOp["AgentQuota"]
-	if len(quotaParams.Properties) != 0 || quotaParams.AdditionalProperties == nil || *quotaParams.AdditionalProperties {
-		t.Error("AgentQuota must reject all parameters")
-	}
-	requireExactObject(t, schema.Defs, "agentQuotaResult", []string{"items"})
-	requireExactObject(t, schema.Defs, "agentQuotaItem", []string{"provider", "plan", "status", "source", "observed_at", "windows"})
-	requireExactObjectFields(t, schema.Defs, "agentQuotaWindow", []string{"name", "used_percent", "window_minutes", "resets_at", "unlimited"}, []string{"name", "used_percent", "window_minutes", "resets_at"})
-
 	capabilities := []string{
 		"create_conversation", "create_tab", "split_pane", "prompt_agent", "history",
 		"list_worktrees", "create_worktree", "open_worktree", "resize_pane", "swap_pane", "zoom_pane",

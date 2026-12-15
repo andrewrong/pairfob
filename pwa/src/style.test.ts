@@ -135,12 +135,6 @@ describe("UI accessibility guardrails", () => {
     expect(css).not.toContain(".topbar-create::before");
   });
 
-  test("quota refresh is a topbar chip and quota meters stay on the token scale", () => {
-    expect(css).not.toContain(".topbar-create.quota-refresh::before");
-    expect(rule(".quota-bar")).toMatch(/background:\s*var\(--line-strong\)/);
-    expect(rule(".quota-pct")).toMatch(/font-variant-numeric:\s*tabular-nums/);
-  });
-
   test("SVG back icons stay centered without a font-glyph nudge", () => {
     expect(rule(".back")).not.toMatch(/padding-bottom/);
     expect(css).not.toMatch(/\.chrome \.back\s*\{[^}]*padding-bottom:/);

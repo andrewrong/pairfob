@@ -45,8 +45,6 @@ go build -o "$HOME/.local/bin/pairfob" ./cmd/pairfob
   的真实分栏。电脑不支持的操作不会出现。
 - **多台电脑、多台设备。** 一台手机可以在几台电脑之间切换，一台电脑也可以
   配对多台设备。
-- **看订阅余量。** 由电脑收集 Codex、Claude Code、Copilot、Cursor、Grok 等账号的
-  额度。
 
 手机端支持中文和 English。当前 HTTP 直连地址不支持浏览器推送和附件上传；
 网页内扫码与安装 PWA 也可能受浏览器限制。扫描配对二维码请用手机系统相机。
@@ -84,7 +82,6 @@ pairfob list                # 已配对设备
 pairfob forget 1            # 按序号或名字解除配对
 pairfob doctor              # 检查这台电脑（只诊断，不改任何东西）
 pairfob setup               # 检查 Herdr，按需安装并启动
-pairfob quota-setup-claude  # 开启 Claude 订阅余量采集
 pairfob service status      # 登录服务：start / stop / restart / install / uninstall
 ```
 

@@ -31,7 +31,7 @@ function mountSettings(): void {
         psk: new Uint8Array(32), daemonPk: new Uint8Array(32),
         endpointOrigin: "https://pairfob.com", fp: "fp", label: "Phone", createdAt: 1,
       });
-      attachLiveSession({ isConnected: () => true, listDevices: async () => ({ devices: [] }), getConfig: async () => ({ capabilities: {} }), agentQuota: async () => [] } as never);
+      attachLiveSession({ isConnected: () => true, listDevices: async () => ({ devices: [] }), getConfig: async () => ({ capabilities: {} }) } as never);
       applyOriginConfig({ protocol: 2, p2p: true });
     });
     mountApp();
@@ -104,7 +104,7 @@ describe("settings notes and inline steps (actual App)", () => {
     mountSettings();
     const app = appRoot();
     expect([...app.querySelectorAll(".set-group-label")].map((el) => el.firstElementChild?.textContent))
-      .toEqual(["订阅余量", "会话默认", "这台手机"]);
+      .toEqual(["会话默认", "这台手机"]);
     expect(app.querySelector(".set-help")).toBeNull();
     expect(app.querySelector('[aria-haspopup="dialog"]')).toBeNull();
     expect(app.querySelector(".session-defaults .set-foot")?.textContent).toContain("只影响新打开的会话");

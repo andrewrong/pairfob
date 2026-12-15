@@ -80,7 +80,6 @@ beforeEach(async () => {
         isConnected: () => true,
         listDevices: async () => ({ devices: [] }),
         getConfig: async () => ({ capabilities: {} }),
-        agentQuota: async () => [],
       } as never);
       applyRuntimeIdentity({ herdHost: "", runtimeKind: "herdr" });
     });
