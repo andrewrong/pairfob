@@ -6,7 +6,6 @@
  * press-time busy/connection guard) arrives through `HerdActionPorts`, so this
  * module and the components above it stay free of the global state bridge.
  */
-import { openComputers } from "../computers/actions";
 import type { AgentCard } from "../../lib/ranking";
 import type { HerdEmptyAction } from "./model/herd-view";
 import { openPane, reconnectLiveSessions } from "../connection/controller";
@@ -45,7 +44,6 @@ export type HerdActions = {
   toggleGroup(groupId: string, groupIds: string[]): void;
   createConversation(): void;
   openSettings(): void;
-  openComputers(): void;
   runEmptyAction(kind: HerdEmptyAction): void;
   /** Open the create sheet on a new workspace, preselecting a recent directory. */
   createInDir(dir: string): void;
@@ -83,9 +81,6 @@ export function createHerdActions(ports: HerdActionPorts): HerdActions {
     },
     openSettings() {
       openSettings();
-    },
-    openComputers() {
-      openComputers();
     },
     openHostMenu() {
       ports.openHostMenu();

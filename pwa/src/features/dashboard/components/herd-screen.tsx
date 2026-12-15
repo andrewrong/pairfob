@@ -38,9 +38,6 @@ function RailTopActions({ view, actions }: { view: HerdViewModel; actions: HerdA
           <Plus size={16} aria-hidden="true" />{view.create.label}
         </Button>
       )}
-      {view.computers && (
-        <Button className="text-link" onClick={actions.openComputers}>{view.computers.label}</Button>
-      )}
       <Button className="text-link" onClick={actions.openSettings}>{view.settings.label}</Button>
     </TopbarActions>
   );

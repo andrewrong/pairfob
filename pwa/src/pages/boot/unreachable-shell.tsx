@@ -1,9 +1,9 @@
-import { MoreHorizontal, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { MoreHorizontal, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { computerTitle } from "../../lib/computer-catalog";
 import { t } from "../../lib/i18n";
 import { formatDeviceAge } from "../../lib/ui-model";
-import { beginAddComputer, forgetComputer, resumeComputer } from "../../features/computers/actions";
+import { forgetComputer, resumeComputer } from "../../features/computers/actions";
 import { computers, credential } from "../../features/computers/catalog-store";
 import { unreachableHop } from "../../features/connection/connection-path";
 import { connectFailure, setRetryingUnreachable } from "../../features/connection/connection-store";
@@ -33,7 +33,6 @@ function openUnreachableSheet(name: string, line: string): void {
   showActionSheet(t("host.sheetTitle"), (modal) => (
     <>
       <MenuChoice modal={modal} icon={<RefreshCw size={18} aria-hidden="true" />} title={t("host.retry")} action={retryUnreachable} />
-      <MenuChoice modal={modal} icon={<Plus size={18} aria-hidden="true" />} title={t("host.add")} action={beginAddComputer} />
       {pair ? (
         <MenuChoice modal={modal} danger icon={<Trash2 size={18} aria-hidden="true" />} title={t("unreach.forget")}
           action={() => void forgetComputer(pair.daemonId)} />
@@ -122,7 +121,7 @@ export function UnreachableShell({ retrying = false }: { retrying?: boolean }) {
         </Button>
         <small className="conn-retry-note" aria-live="polite">
           {retrying ? " " : t("unreach.autoRetry", { n: String(left) })}
-          {retrying ? null : <>{" · "}<Button className="text-link conn-retry-add" onClick={beginAddComputer}>{t("unreach.add")}</Button></>}
+          
         </small>
       </div>
     </div>

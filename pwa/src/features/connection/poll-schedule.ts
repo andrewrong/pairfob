@@ -47,7 +47,7 @@ export type PokeRefreshKind = "runtime" | "snapshot" | "paneread" | "trace" | "i
  * other panes whose cards remain visible in the desktop sidebar.
  */
 export function pokeRefreshAction(
-  screen: "home" | "pane" | "workspace" | "settings" | "computers",
+  screen: "home" | "pane" | "workspace" | "settings",
   openPaneId: string,
   pokePaneId?: string,
   reason?: string,

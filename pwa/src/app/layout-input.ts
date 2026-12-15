@@ -27,7 +27,6 @@ export function currentLayoutInput(): LayoutInput {
     hasSelectedPane: Boolean(paneId) && selectedAgent() !== undefined,
     termFontPx: termFontPx(),
     operationBusy: operationBusy(),
-    unreachable: computers().length === 1 && unreachableHop(connectFailure()) !== null,
   };
 }
 
@@ -48,8 +47,6 @@ export function publishedLayoutInput(): LayoutInput {
     hasSelectedPane: Boolean(paneId) && dashboardStore.get().agents.some((agent) => agent.paneId === paneId),
     termFontPx: preferencesStore.get().termFontPx,
     operationBusy: capabilitiesStore.get().operationBusy,
-    unreachable: computersStore.get().computers.length === 1
-      && unreachableHop(connectionStore.get().connectFailure) !== null,
   };
 }
 

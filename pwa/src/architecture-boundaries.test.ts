@@ -103,23 +103,6 @@ const layers: LayerPolicy[] = [
     exclude: ["features/computers/actions"],
   },
   {
-    // Computers picker. Opaque seams are the domain layer, live/state reached
-    // through the computers controller, and the two chrome entries that have
-    // not yet moved to their owners.
-    name: "pages/computers",
-    root: "pages/computers",
-    allowedRoots: ["pages/computers/", "features/", "shared/", "lib/", "app/"],
-    allowedModules: [
-      "compose-drafts", "viewport", "ui/react/chrome",
-      // Reached through the computers controller: resume/switch/forget still call
-      // live, and a few pairing-input fields still have no live-record helper.
-      "live", "state",
-    ],
-    prohibitedModules: controllerModules,
-    prohibitedRoots: ["ui/"],
-    opaque: ["app/", "live", "state", "compose-drafts", "viewport", "ui/react/chrome"],
-  },
-  {
     // Pairing projection and connect form. `actions.ts` owns the handshake.
     name: "features/pairing",
     root: "features/pairing",
@@ -284,7 +267,7 @@ describe("architecture layer boundaries", () => {
         const target = resolve(dirname(file), specifier).replace(/\.[jt]sx?$/, "");
         return moduleId(sourceRoot, target) === "paint";
       });
-    const readers = ["pages/computers", "pages/connect", "pages/settings"].flatMap(sub => productionModules(sourceRoot, sub)
+    const readers = ["pages/connect", "pages/settings"].flatMap(sub => productionModules(sourceRoot, sub)
       .filter(file => reachesPaint(file) || dependencyIds(sourceRoot, file).some(dep => dep === "paint"))
       .map(file => moduleId(sourceRoot, file)))
       .sort();

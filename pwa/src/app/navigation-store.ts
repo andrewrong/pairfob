@@ -8,17 +8,14 @@ import { composeTransaction } from "../shared/model/compose-transaction";
  * renders the page for the current screen — so a navigation is one typed action
  * here plus a paint, never a `root.render(screen)` call.
  */
-export type Screen = "home" | "pane" | "workspace" | "settings" | "computers";
+export type Screen = "home" | "pane" | "workspace" | "settings";
 
 export type NavigationRecord = {
   screen: Screen;
-  /** Live computer-list back target. Home may still land on the open pane. */
-  computersFrom: "home" | "settings";
 };
 
 const navigationDomain = createDomain<NavigationRecord>("navigation", {
   screen: "home",
-  computersFrom: "home",
 });
 export const navigationStore = navigationDomain.store;
 const { read, write, stage } = navigationDomain.controller;
@@ -60,18 +57,6 @@ export function setScreen(screen: Screen): void {
       record.screen = screen;
     });
   });
-}
-
-export function setComputersFrom(from: "home" | "settings"): void {
-  if (read().computersFrom === from) return;
-  write((record) => {
-    record.computersFrom = from;
-  });
-}
-
-/** Where the live computer list was opened from, read at action time. */
-export function computersFrom(): "home" | "settings" {
-  return read().computersFrom;
 }
 
 /** Leave the pane for the list it was opened from. */

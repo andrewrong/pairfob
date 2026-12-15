@@ -22,7 +22,6 @@
 @use "./features/session/guided/compose";
 @use "./app/layout/styles/desk";
 @use "./styles/switcher";
-@use "./features/computers/styles/computers";
 @use "./features/settings/styles/settings";
 /* Overlay and operation styles left settings.scss. Emitting the four partials in
    the former section order keeps every other rule in place; the only positions

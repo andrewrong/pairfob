@@ -29,7 +29,6 @@ const { setLang } = await import("../../../lib/i18n.ts");
 const { enterAgentChat, leaveAgentChat } = await import("./agent-chat-controller.ts");
 const { clearLiveConnection, closeComputerSession, establish, openPane } = await import("../../../features/connection/controller.ts");
 const { openSettings } = await import("../../../features/settings/actions.ts");
-const { openComputers } = await import("../../../features/computers/actions.ts");
 import { happy as happyDom } from "../../../../test-support/dom";
 
 // A file that ran earlier in the same process may have emptied the shared body.
@@ -688,15 +687,13 @@ describe("async prompt results stay on the originating request", () => {
     expect(readStoredDraft({ daemonId: "daemon-a", paneId: "p1", mode: "guided" }).text).toBe("");
   }));
 
-  test("openSettings then openComputers still parks the pane draft for establish", async () => await act(async () => {
+  test("openSettings then establish still parks the pane draft for establish", async () => await act(async () => {
     boot();
     typeDraft("keep through settings");
     openSettings();
     await Promise.resolve();
     expect(currentScreen()).toBe("settings");
     expect(readStoredDraft({ daemonId: "daemon-a", paneId: "p1", mode: "agent" }).text).toBe("keep through settings");
-    openComputers();
-    expect(currentScreen()).toBe("computers");
     const connect = async () => live() as never;
     await establish(credential("draft-nav-b") as never, connect);
     expect(readStoredDraft({ daemonId: "daemon-a", paneId: "p1", mode: "agent" }).text).toBe("keep through settings");

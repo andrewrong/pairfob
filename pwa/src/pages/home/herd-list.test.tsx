@@ -361,7 +361,7 @@ describe("React desktop routing", () => {
     happy.happyDOM.setWindowSize({ width: 1440, height: 900 });
     seed([agent("p1")]);
     selectPane("p1");
-    for (const screen of ["settings", "computers"] as const) {
+    for (const screen of ["settings"] as const) {
       setScreen(screen);
       paint();
       expect(reactOwned(app().firstElementChild!)).toBe(true);
@@ -372,14 +372,14 @@ describe("React desktop routing", () => {
 
   test("desktop navigation resets the main scroll while same-page repaint retains it", () => {
     happy.happyDOM.setWindowSize({ width: 1440, height: 900 });
-    setScreen("computers");
+    setScreen("settings");
     paint();
     const main = app().querySelector<HTMLElement>(".main")!;
     main.scrollTop = 280;
     paint();
     expect(app().querySelector(".main")).toBe(main);
     expect(main.scrollTop).toBe(280);
-    setScreen("settings");
+    setScreen("home");
     paint();
     expect(app().querySelector<HTMLElement>(".main")?.scrollTop).toBe(0);
   });

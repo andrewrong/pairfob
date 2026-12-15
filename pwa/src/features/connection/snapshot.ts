@@ -133,7 +133,7 @@ export async function refreshSnapshot(ports: SnapshotPorts): Promise<void> {
       return;
     }
     if (openPaneId() && !agents.some((agent) => agent.paneId === openPaneId())) dropGonePane();
-    if ((screen === "home" || screen === "workspace" || screen === "settings" || screen === "computers") && unchanged) return;
+    if ((screen === "home" || screen === "workspace" || screen === "settings") && unchanged) return;
     ports.commitView();
   } catch (error) {
     if (!viewIsCurrent(session, viewVersion, ports)) return;

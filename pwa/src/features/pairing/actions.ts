@@ -1,6 +1,6 @@
 import { commitView } from "../../app/host";
 import {
-  applyPairingFragment, clearPairingFragment, originProtocol, pairingFragment, phase, setPhase, wsURL, wsURLForOrigin,
+  applyPairingFragment, clearPairingFragment, originProtocol, pairingFragment, phase, setPhase, wsURL,
 } from "../connection/connection-store";
 import {
   addingComputer, computers, liveSession, setAddingComputer, setCredential,
@@ -169,7 +169,7 @@ export async function beginPairing(rawCode: string): Promise<void> {
     let relay = wsURL();
 		let attach: PairInput = scanned ? { pair_ref: scanned.pairRef, pair_token: scanned.pairToken } : {};
 		if (scanned?.daemonId) {
-			relay = scanned.endpointOrigin ? wsURLForOrigin(scanned.endpointOrigin, scanned.daemonId) : wsURL({ daemonId: scanned.daemonId });
+			relay = wsURL({ daemonId: scanned.daemonId });
 			attach = { pair_ref: scanned.pairRef, pair_token: scanned.pairToken };
 		} else {
 			throw new ProtocolError("invalid_pair_token", "请扫描这台电脑生成的一次性二维码");

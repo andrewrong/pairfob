@@ -76,7 +76,6 @@ export function SettingsContent({ withBack }: { withBack: boolean }) {
         <SettingsOverview input={{
           computerName,
           link,
-          computerCount: computers.computers.length || 1,
           defaultTermMode: preferences.defaultTermMode,
           defaultComposeLive: preferences.defaultComposeLive,
           composeEnterSends: preferences.composeEnterSends,

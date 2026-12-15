@@ -19,13 +19,12 @@ export type LayoutMode =
   | "full-terminal"
   | "desk"
   | "settings"
-  | "computers"
   | "chat"
   | "pane"
   | "home";
 
 /** What the desk main column shows: a settings-family page, a pane, or nothing. */
-export type DeskPage = "settings" | "computers" | null;
+export type DeskPage = "settings" | null;
 export type DeskChild = "chat" | "session" | null;
 
 export type LayoutInput = {
@@ -35,12 +34,6 @@ export type LayoutInput = {
   agentChat: boolean;
   /** Wide layout: the list stays beside the page instead of stacking. */
   desk: boolean;
-  /**
-   * The only paired computer could not be reached (a network failure, not a
-   * refusal): the phone explains it inside the list frame instead of the
-   * computer picker. Optional so older callers keep the picker.
-   */
-  unreachable?: boolean;
   /** A pane is open and still reported by the daemon, so the desk can show it. */
   hasSelectedPane: boolean;
   termFontPx: number;
@@ -79,8 +72,7 @@ export function computeLayout(input: LayoutInput): LayoutDescriptor {
   const workspace = live && input.screen === "workspace";
   const desk = live && input.desk && !input.fullTerminal && !workspace;
   const session = live && input.screen === "pane" && (!desk || input.fullTerminal);
-  const deskPage: DeskPage = desk && (input.screen === "settings"
-    || input.screen === "computers") ? input.screen : null;
+  const deskPage: DeskPage = desk && input.screen === "settings" ? "settings" : null;
   const deskChild: DeskChild = desk && !deskPage && input.hasSelectedPane
     ? input.agentChat ? "chat" : "session"
     : null;
@@ -88,7 +80,7 @@ export function computeLayout(input: LayoutInput): LayoutDescriptor {
   // The phone boots and reconnects inside the list's own frame (header,
   // placeholder rows, tab bar) so nothing jumps when the session goes live.
   const splash = booting && input.desk;
-  const unreachable = input.phase === "pick" && input.unreachable === true && !input.desk;
+  const unreachable = input.phase === "pick" && !input.desk;
   const tabs = (booting && !input.desk) || unreachable || (live && !input.desk && !input.fullTerminal
     && (input.screen === "home" || input.screen === "settings"));
   const mode: LayoutMode = booting ? "boot"
@@ -98,7 +90,6 @@ export function computeLayout(input: LayoutInput): LayoutDescriptor {
     : live && input.fullTerminal ? "full-terminal"
     : desk ? "desk"
     : input.screen === "settings" ? "settings"
-    : input.screen === "computers" ? "computers"
     : input.screen === "pane" ? input.agentChat ? "chat" : "pane"
     : "home";
 
