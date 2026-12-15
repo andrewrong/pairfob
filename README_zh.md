@@ -9,8 +9,6 @@
 **在手机上接着操作 [Herdr](https://herdr.dev) 会话。** Agent 继续在电脑上运行。
 配对后的手机通过 Tailscale 读取实时终端画面，并把按键发回电脑。
 
-![手机上的 Pairfob：会话列表、实时会话和 diff 审查](site/img/readme/zh.webp)
-
 ## 从当前源码开始
 
 官网安装脚本目前仍提供旧中继版本。要使用 `main` 分支的 Tailscale 直连版，
@@ -109,7 +107,6 @@ pairfob service status      # 登录服务：start / stop / restart / install / 
 | `internal/` | 配对、会话、RPC、Herdr 适配、协议原语 |
 | `pwa/` | 手机端应用（React + TypeScript，用 bun 构建） |
 | `internal/tailnet` | Tailscale IP 上的网页和 WebSocket 网关 |
-| `site/` | 主页和[文档](https://pairfob.com/doc/zh/)源码 |
 | `proto/` | 冻结的信封格式、RPC schema 和测试向量 |
 | `plugin/herdr` | Herdr 插件入口 |
 
@@ -117,11 +114,10 @@ pairfob service status      # 登录服务：start / stop / restart / install / 
 
 ```sh
 (cd pwa && bun install --frozen-lockfile)
-./scripts/verify.sh     # 完整检查：Go、PWA、Worker、站点测试和构建
+./scripts/verify.sh     # 完整检查：Go 和 PWA 测试与构建
 ```
 
-`scripts/dev-up.sh` 是用于协议开发的本地 Worker 测试环境；直连宿主机构建
-见上面的步骤。真机调试、验证范围、协议约束和发布流程见
+验证范围、协议约束和发布流程见
 [`docs/develop.md`](docs/develop.md)（英文）。
 
 ## 参与贡献

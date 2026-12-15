@@ -17,8 +17,6 @@ var sasUserInstruction = regexp.MustCompile(`(?i)\bSAS\b|two short words|compare
 func TestPublicDocsDoNotAskUsersToCompareSAS(t *testing.T) {
 	root := repoRoot(t)
 	files := []string{
-		"site/doc/start.md", "site/doc/pair.md", "site/doc/security.md", "site/doc/glossary.md", "site/doc/index.md",
-		"site/doc/zh/start.md", "site/doc/zh/pair.md", "site/doc/zh/security.md", "site/doc/zh/glossary.md", "site/doc/zh/index.md",
 		"cmd/pairfob/pair.go",
 		"cmd/pairfob/pair_prompt.go",
 	}
