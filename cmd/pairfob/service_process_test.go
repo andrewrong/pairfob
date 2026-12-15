@@ -4,11 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -127,92 +125,6 @@ func fakeManagerOutput(layout serviceLayout, pid int) []byte {
 	return []byte(fmt.Sprintf("service = {\n program = %s\n state = running\n pid = %d\n}\n", layout.ExecPath, pid))
 }
 
-func TestUpdateMatchingDiskAdoptsIndependentDaemon(t *testing.T) {
-	layout, sock := lifecycleFixture(t)
-	old := startLifecycleChild(t, layout.StateDir, sock, "old-build", false)
-	identity := filepath.Join(layout.StateDir, "daemon.json")
-	devices := filepath.Join(layout.StateDir, "devices.json")
-	os.WriteFile(identity, []byte("identity sentinel"), 0600)
-	os.WriteFile(devices, []byte("paired-device sentinel"), 0600)
-	var managed *lifecycleChild
-	starts := 0
-	stubServiceRunner(t, func(args []string) ([]byte, error) {
-		verb := args[1]
-		if args[0] == "systemctl" {
-			verb = args[2]
-		}
-		switch verb {
-		case "show", "print":
-			pid := 0
-			if managed != nil {
-				pid = managed.cmd.Process.Pid
-			}
-			if layout.GOOS == "darwin" && pid == 0 {
-				return []byte("Could not find service"), errors.New("not loaded")
-			}
-			return fakeManagerOutput(layout, pid), nil
-		case "stop", "bootout":
-			if managed != nil {
-				managed.cmd.Process.Kill()
-				<-managed.done
-				managed = nil
-			}
-		case "start", "bootstrap":
-			unlock, err := lockUpdate(layout.ExecPath)
-			if err != nil {
-				t.Fatalf("new process would fail its journal lock: %v", err)
-			}
-			unlock()
-			starts++
-			managed = startLifecycleChild(t, layout.StateDir, sock, "v1.1.0", false)
-		case "enable", "kickstart":
-		default:
-			t.Fatalf("unexpected service command %v", args)
-		}
-		return nil, nil
-	})
-	image, err := os.ReadFile(layout.ExecPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := httptest.NewServer(updateFixture(artifactName(runtime.GOOS, runtime.GOARCH), "v1.1.0", image))
-	defer server.Close()
-	if err := updateExecutable(layout.ExecPath, server.URL); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case err := <-old.done:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("old daemon survived")
-	}
-	if managed == nil || starts != 1 {
-		t.Fatal("new service was not started once")
-	}
-	p, err := inspectLocalProcess(sock)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer p.peer.Close()
-	if p.info.PID != managed.cmd.Process.Pid || p.info.Version != "v1.1.0" {
-		t.Fatalf("wrong runtime: %+v", p.info)
-	}
-	for path, want := range map[string]string{identity: "identity sentinel", devices: "paired-device sentinel"} {
-		b, _ := os.ReadFile(path)
-		if string(b) != want {
-			t.Fatal("pairing state changed")
-		}
-	}
-	if err := updateExecutable(layout.ExecPath, server.URL); err != nil {
-		t.Fatal(err)
-	}
-	if starts != 1 {
-		t.Fatal("idempotent update restarted a verified current daemon")
-	}
-}
-
 func TestReadinessRejectsDifferentManagerPIDAndImage(t *testing.T) {
 	for _, test := range []string{"pid", "image", "version"} {
 		t.Run(test, func(t *testing.T) {
@@ -302,7 +214,7 @@ func TestRunningImageIdentitySurvivesDiskReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	before.peer.Close()
-	if err := replaceExecutable(exe, append(image, '\n')); err != nil {
+	if err := writeExecutable(exe, append(image, '\n')); err != nil {
 		t.Fatal(err)
 	}
 	after, err := inspectLocalProcess(sock)

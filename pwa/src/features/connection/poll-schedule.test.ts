@@ -49,8 +49,7 @@ describe("refresh contract constants", () => {
     );
     // The pool receives finished observations only through this callback: it
     // caches pre-bind attempts and routes post-bind ones to the lifecycle
-    // listener. Telemetry alone would drop both.
-    expect(connector).toContain('track("pwa_p2p", { result, extra })');
+    // listener.
     expect(connector).toContain("observeP2PAttempt(observation)");
   });
 });

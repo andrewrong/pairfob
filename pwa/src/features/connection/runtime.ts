@@ -16,8 +16,6 @@ import type { LiveSession, PairResult } from "../../lib/protocol/client";
 import { herdConfigIsCurrent, nextHerdConfigRequest } from "./generations";
 
 export type RuntimeObservationPorts = {
-  acceptDaemonVersion(config: unknown): void;
-  markDaemonConfigIncompatible(): void;
   saveCredential(pair: PairResult): Promise<void>;
   reloadComputers(): Promise<void>;
   refreshFromSession(): Promise<void>;
@@ -69,14 +67,10 @@ export async function refreshHerdConfig(ports: RuntimeObservationPorts): Promise
   try {
     const config = await session.getConfig();
     if (!acceptedStillCurrent(request, session, ports)) return false;
-    // External daemon-version listeners can reenter here; revalidate after it.
-    ports.acceptDaemonVersion(config);
-    if (!acceptedStillCurrent(request, session, ports)) return false;
     let operations;
     try {
       operations = parseRuntimeOperationsConfig(config);
     } catch (error) {
-      ports.markDaemonConfigIncompatible();
       throw error;
     }
     const hostname = typeof config.hostname === "string" ? config.hostname : "";

@@ -4,7 +4,6 @@ import type { RuntimeRecord } from "../../features/connection/runtime-store";
 import { revokeSelf } from "../../features/operations/controller";
 import { selectNetworkMode } from "../../features/settings/actions";
 import { exportConnectionDiagnostics } from "../../features/settings/connection-diagnostics";
-import { DaemonUpdate } from "../../features/settings/daemon-update-view";
 import { t } from "../../lib/i18n";
 import { NETWORK_MODE_OPTIONS, type NetworkMode } from "../../lib/network-mode";
 import type { DomainView } from "../../shared/model/domain-store";
@@ -54,7 +53,6 @@ export function ComputerSection({ name, link, connection, runtime, connected }: 
   return <>
     <ComputerPanel name={name} link={link} />
     <RouteGroup connection={connection} />
-    <SetGroup className="daemon-group" id="settings-daemon" label={t("set.computerGroup")}><DaemonUpdate /></SetGroup>
     <DevicesGroup runtime={runtime} connected={connected} />
     <SetGroup label={t("set.diagGroup")}>
       <SetItem label={t("settings.exportConnectionDiagnostics")} sub={t("settings.connectionDiagnosticsLocal")}

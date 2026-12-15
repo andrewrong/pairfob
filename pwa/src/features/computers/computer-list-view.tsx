@@ -7,21 +7,20 @@ import type { ComputersViewModel } from "./model";
 /**
  * The computer picker list. Pure: every string and the back target arrive in the
  * view model, mutations are callbacks the caller owns, and chrome the page still
- * hosts (`AppNotice`, daemon-update help) arrives as slots.
+ * hosts (`AppNotice`) arrives as a slot.
  *
  * Inside the app (a back bar) it is one icon list: the current computer is
  * tagged, the others carry a Connect action, and Forget waits behind Edit so
  * the list is not narrowed by a column of destructive links. The standalone
  * picker (no session yet) keeps its selectable rows.
  */
-export function ComputerListView({ view, onSwitch, onForget, onAdd, onBack, notice, footer }: {
+export function ComputerListView({ view, onSwitch, onForget, onAdd, onBack, notice }: {
   view: ComputersViewModel;
   onSwitch: (daemonId: string) => void | Promise<void>;
   onForget: (daemonId: string) => void;
   onAdd: () => void;
   onBack: () => void;
   notice?: ReactNode;
-  footer?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
@@ -44,7 +43,6 @@ export function ComputerListView({ view, onSwitch, onForget, onAdd, onBack, noti
         </div>
         <SelectionRow className="computer-add" onClick={onAdd} title={view.addLabel} description={view.addHint}
           leading={<span className="add-mark" aria-hidden="true"><Plus size={18} /></span>} />
-        {footer}
       </>
     );
   }
@@ -79,7 +77,6 @@ export function ComputerListView({ view, onSwitch, onForget, onAdd, onBack, noti
           <span className="set-item-text"><span className="set-item-label">{view.addLabel}</span></span>
         </Button>
       </SetGroup>
-      {footer}
     </>
   );
 }

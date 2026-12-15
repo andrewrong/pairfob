@@ -14,7 +14,6 @@ const commandUsage = `Pairfob — this computer, on another device.
   pairfob pair              Pair a phone, tablet, or another computer
   pairfob list              What's paired
   pairfob forget N          Unpair
-  pairfob update            Install the latest version
   pairfob doctor            Check this computer
   pairfob doctor --trace    Check each pane's conversation record
   pairfob setup             Check, install if requested, and start Herdr
@@ -59,8 +58,6 @@ func runCommand(args []string, sock string) error {
 		return doctorArgs(args[1:], sock)
 	case "service":
 		return serviceCommand(args[1:])
-	case "update":
-		return updateCommand(args[1:])
 	default:
 		return fmt.Errorf("unknown command %q\n\n%s", args[0], commandUsage)
 	}

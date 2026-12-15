@@ -58,7 +58,6 @@ import {
   FullTerminalStatus,
   setFullTerminalDocumentMode,
 } from "./full-terminal-state";
-import { track } from "../../../lib/telemetry";
 import { guidedScrollController } from "../guided/guided-scroll";
 import { publishFullTerminalView, resetFullTerminalView, type FullTerminalViewSnapshot } from "./full-terminal-view";
 
@@ -542,7 +541,6 @@ export function enterFullTerminal(): void {
   if (!liveSession() || !openPaneId() || isFullTerminal()) return;
   guidedScrollController.dispose();
   haptic(8);
-  track("pwa_terminal");
   switchComposeView(() => {
     setPaneTermMode(openPaneId(), "full");
     setAgentChat(false);

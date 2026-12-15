@@ -130,8 +130,6 @@ export function createSession(source: SessionSource = {}): FixtureSession {
     }),
     terminalScroll: (...args: unknown[]) => mutation("terminalScroll", args),
     terminalClose: (id: string) => mutation("terminalClose", [id], () => { if (terminal?.id === id) terminal = null; }),
-    daemonUpdateStatus: () => request("daemonUpdateStatus", [], () => ({ available: true, phase: "idle", target: "", operation_id: "" })),
-    daemonUpdate: (target: string) => mutation("daemonUpdate", [target]),
     async switchTransport(target: "auto" | "p2p" | "relay") {
       record("lifecycle", "switchTransport", [target]);
       setSessionTransport(target === "relay" ? "relay" : "p2p");

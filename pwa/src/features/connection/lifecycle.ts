@@ -203,7 +203,6 @@ export async function landAfterDisconnect(
       ctx.ports.showError(burned ? FRIENDLY_ERROR.revoked : sessionEventNotice({ type: "terminal", code }), true);
     }
   }
-  ctx.ports.track("pwa_disconnect", { result: code || "disconnected" });
   ctx.ports.commitView();
 }
 
@@ -292,7 +291,6 @@ export async function establish(
     setPhase("live");
     setScreen("home");
   });
-  ctx.ports.track("pwa_live");
   if (!ctx.ports.documentVisible()) ctx.ports.showStatus(t("live.hidden"));
   else ctx.ports.clearNotice();
   ctx.ports.commitView();
@@ -313,5 +311,4 @@ export async function handleInactiveTerminal(
   if (credentialIsBurned(code)) await ctx.ports.deleteCredential(daemonId).catch(() => undefined);
   await reloadComputers(ctx.ports).catch(() => undefined);
   if (currentScreen() === "computers") ctx.ports.commitView();
-  ctx.ports.track("pwa_disconnect", { result: code || "disconnected", extra: "inactive" });
 }

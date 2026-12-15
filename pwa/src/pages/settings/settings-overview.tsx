@@ -1,5 +1,4 @@
 import { openComputers } from "../../features/computers/actions";
-import { DaemonUpdateRow } from "../../features/settings/daemon-update-view";
 import { LanguageControl } from "../../features/settings/language";
 import { setSettingsSection } from "../../features/settings/settings-section";
 import { t } from "../../lib/i18n";
@@ -30,7 +29,6 @@ export function SettingsOverview({ input }: { input: SettingsOverviewInput }) {
   return (
     <>
       <ComputerPanel name={input.computerName} link={input.link} onOpen={() => setSettingsSection("connection")}>
-        <DaemonUpdateRow />
         <SetNavItem label={t("settings.switchComputer")} value={t("settings.countUnit", { n: String(input.computerCount) })}
           onClick={openComputers} />
       </ComputerPanel>

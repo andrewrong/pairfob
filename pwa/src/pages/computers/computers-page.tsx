@@ -6,7 +6,6 @@ import { beginAddComputer, computersPageInput, forgetComputer, leaveComputers, s
 import { ComputerListView } from "../../features/computers/computer-list-view";
 import { computersViewModel } from "../../features/computers/model";
 import { AppNotice } from "../../app/notice";
-import { ManualUpdateHelp } from "../../features/settings/daemon-update-view";
 import { isDesk } from "../../app/viewport";
 
 /**
@@ -43,7 +42,6 @@ export function ComputersContent({ withBack }: { withBack: boolean }) {
       onAdd={beginAddComputer}
       onBack={() => leaveComputers(view.backTarget)}
       notice={<AppNotice />}
-      footer={view.showManualUpdateHelp ? <ManualUpdateHelp /> : null}
     />
   );
 }

@@ -19,7 +19,6 @@ import { setLang } from "../../lib/i18n";
 import * as originalClient from "../../lib/protocol/client";
 import * as credentials from "../../lib/credentials";
 import * as scanner from "../../lib/pairing-scanner";
-import * as telemetry from "../../lib/telemetry";
 import { ConnectScreen } from "../../pages/connect/connect-page";
 import { beginPairing, cancelPairing, retirePairingWork } from "./actions";
 
@@ -116,7 +115,6 @@ beforeEach(async () => {
   setLang("zh");
   persisted = []; saveCall = null; resumeCalls = 0; handshakeCalls = 0;
   pairCall = async () => { throw new Error("unexpected pairing"); };
-  telemetry.setTelemetrySender(() => {});
 });
 
 afterEach(async () => {
@@ -135,7 +133,6 @@ afterEach(async () => {
     setScreen("home");
   });
   stopPolling();
-  telemetry.resetTelemetry();
   await happy.happyDOM.abort();
 });
 

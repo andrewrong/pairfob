@@ -38,7 +38,6 @@ describe("computers view model", () => {
     expect(view.heading?.lede).toContain("电脑现在不在线");
     expect(view.withBack).toBeFalse();
     expect(view.pageClass).toBe("page");
-    expect(view.showManualUpdateHelp).toBeTrue();
   });
 
   test("two stored computers pick a machine and the live row carries the current pill", () => {
@@ -62,7 +61,6 @@ describe("computers view model", () => {
     expect(view.rows[1]?.current).toBeFalse();
     expect(view.rows[1]?.currentPill).toBeNull();
     expect(view.rows[1]?.meta).toBe("尚未连上过");
-    expect(view.showManualUpdateHelp).toBeFalse();
   });
 
   test("back from settings stays on settings; desk with a pane returns to the pane", () => {

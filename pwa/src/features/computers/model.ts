@@ -33,7 +33,6 @@ export type ComputersViewModel = {
   rows: ComputerRowModel[];
   addLabel: string;
   addHint: string;
-  showManualUpdateHelp: boolean;
   pageClass: string;
 };
 
@@ -91,7 +90,6 @@ export function computersViewModel(input: ComputersViewInput): ComputersViewMode
     }),
     addLabel: t("settings.addComputer"),
     addHint: t("computers.addHint"),
-    showManualUpdateHelp: !withBack && computers.length > 0,
     pageClass: live ? "page settings-page" : "page",
   };
 }

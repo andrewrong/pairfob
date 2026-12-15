@@ -86,8 +86,6 @@ describe("computer picker (private root)", () => {
     // Pick phase (no live session) shows no settings-page chrome.
     expect(el.querySelector(".page.settings-page")).toBeNull();
     expect(el.querySelector(".computer-forget")?.getAttribute("aria-label")).toContain("desk");
-    // The picker footer carries the manual update help even without a session.
-    expect(el.textContent).toContain("pairfob update");
   });
 
   test("english keeps the add title and hint on the same row", () => {

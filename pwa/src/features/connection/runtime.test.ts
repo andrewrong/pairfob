@@ -31,8 +31,6 @@ function legalConfig(): Record<string, unknown> {
 
 function portsFor(live: () => LiveSession | null): RuntimeObservationPorts {
   return {
-    acceptDaemonVersion: () => undefined,
-    markDaemonConfigIncompatible: () => undefined,
     saveCredential: async () => undefined,
     reloadComputers: async () => undefined,
     refreshFromSession: async () => undefined,

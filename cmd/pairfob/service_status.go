@@ -45,7 +45,7 @@ func writeServiceStatus(w io.Writer, layout serviceLayout) error {
 		return fmt.Errorf("PID %d is running outside this service; run pairfob service restart to reconcile it", p.peer.PID)
 	}
 	if p.legacy {
-		return errors.New("running version cannot be verified; run pairfob update")
+		return errors.New("running version cannot be verified; rebuild and restart the service")
 	}
 	want, err := executableHash(layout.ExecPath)
 	if err != nil {

@@ -7,7 +7,6 @@ export const enShell: Record<keyof typeof zhShell, string> = {
   "tabs.board": "Board",
   "tabs.settings": "Settings",
   "tabs.attentionAria": "{count} sessions need you",
-  "tabs.updateAria": "Update available",
   "host.aria": "{host}, {status}, open computer panel",
   "host.sheetTitle": "Computers",
   "host.retry": "Retry connection",

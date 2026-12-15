@@ -109,3 +109,9 @@ func fetchHerdrArtifact(url string) ([]byte, error) {
 	}
 	return payload, nil
 }
+
+var errDownloadTooLarge = errors.New("download exceeded size limit")
+
+type downloadStatusError int
+
+func (e downloadStatusError) Error() string { return fmt.Sprintf("HTTP %d", int(e)) }

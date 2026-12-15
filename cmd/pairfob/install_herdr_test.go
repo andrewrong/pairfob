@@ -45,7 +45,7 @@ esac
 `)
 			name := artifactName(runtime.GOOS, runtime.GOARCH)
 			payload = installerFixturePayload(payload)
-			server := httptest.NewServer(updateFixture(name, "test", payload))
+			server := httptest.NewServer(releaseFixture(name, "test", payload))
 			defer server.Close()
 			args := []string{filepath.Join(repoRoot(t), "scripts/install.sh"), "--prefix", prefixArg, "--install-herdr", "--non-interactive"}
 			if tc.skip {

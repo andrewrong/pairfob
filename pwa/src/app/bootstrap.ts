@@ -4,8 +4,6 @@ import { bindLegacyGestureBoundary } from "../lib/gesture-boundary";
 import { detectLang, initI18n, langPref, setLang, t } from "../lib/i18n";
 import { messageOf } from "../lib/notices";
 import { loadOriginConfig, originConfigErrorIsRecoverable } from "../lib/origin-config";
-import { setTelemetryEnabled, track } from "../lib/telemetry";
-import { setDaemonReleaseChecksEnabled } from "../features/settings/daemon-update";
 import { registerSessionView } from "../features/session/register";
 import { preloadFullTerminalXterm } from "../features/session/full-terminal/full-terminal-loader";
 import { handleFullTerminalVisibility } from "../features/session/full-terminal/full-terminal";
@@ -272,7 +270,6 @@ async function boot(generation: number): Promise<void> {
     bootBlockedByNetwork = true;
     setPhase("connect");
     showStatus(t("net.offlineContinue"), true);
-    track("pwa_boot", { result: "offline", extra: "connect" });
     if (generation === bootGeneration) commitBootView();
     return;
   }
@@ -284,15 +281,12 @@ async function boot(generation: number): Promise<void> {
     const config = await loadOriginConfig();
     if (generation !== bootGeneration) return;
     applyOriginConfig(config);
-		setTelemetryEnabled(config.telemetry);
-		setDaemonReleaseChecksEnabled(config.releaseCheck);
   } catch (error) {
     if (generation !== bootGeneration) return;
     // Keep the existing network lifecycle eligible to resume a failed config read.
     bootBlockedByNetwork = originConfigErrorIsRecoverable(error);
     setPhase("connect");
     showError(messageOf(error), true);
-    track("pwa_boot", { result: "bad_relay", extra: "connect" });
     commitBootView();
     return;
   }
@@ -304,7 +298,6 @@ async function boot(generation: number): Promise<void> {
     if (generation !== bootGeneration) return;
     setPhase("connect");
     showError(messageOf(error), true);
-    track("pwa_boot", { result: "connect", extra: "connect" });
     commitBootView();
     return;
   }
@@ -320,7 +313,6 @@ async function boot(generation: number): Promise<void> {
   }
   if (applyOriginPairingPolicy()) {
     setPhase(catalog.length ? "pick" : "connect");
-    track("pwa_boot", { result: "ok", extra: currentPhase() });
     commitBootView();
     return;
   }
@@ -328,25 +320,21 @@ async function boot(generation: number): Promise<void> {
   if (fragment) {
     setAddingComputer(catalog.length > 0);
     setPhase("connect");
-    track("pwa_boot", { result: "ok", extra: "pairing" });
     commitBootView();
     await beginPairing(fragment.code);
     return;
   }
   if (!catalog.length) {
     setPhase("connect");
-    track("pwa_boot", { result: "ok", extra: "connect" });
     commitBootView();
     return;
   }
   const pair = pickResumeCredential([...catalog], notificationPair?.daemonId || lastUsedDaemon());
   if (!pair) {
     setPhase("pick");
-    track("pwa_boot", { result: "ok", extra: "pick" });
     commitBootView();
     return;
   }
-  track("pwa_boot", { result: "ok", extra: "resume" });
   await resumeComputer(pair);
   if (generation !== bootGeneration) return;
 }

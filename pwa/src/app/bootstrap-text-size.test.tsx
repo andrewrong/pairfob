@@ -4,14 +4,11 @@ import { happy, resetBoardTestDOM } from "../../test-support/dom";
 
 await resetBoardTestDOM();
 Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
-const telemetry = await import("../lib/telemetry");
-telemetry.setTelemetrySender(() => {});
 const { startApplication, stopApplication, applicationIsRunning } = await import("./bootstrap");
 const { subscribeAppFrame } = await import("./frame");
 
 afterEach(async () => {
   if (applicationIsRunning()) await act(async () => { stopApplication(); });
-  telemetry.resetTelemetry();
 });
 
 test("bootstrap applies the stored text size before the app first renders", async () => {

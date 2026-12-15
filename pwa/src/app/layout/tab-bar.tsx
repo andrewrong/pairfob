@@ -1,8 +1,6 @@
 import { LayoutDashboard, MessageSquare, Settings } from "lucide-react";
-import { useSyncExternalStore } from "react";
 import { t } from "../../lib/i18n";
 import { prefersReducedMotion } from "../../shared/ui/dom/motion";
-import { needsDaemonUpdate, subscribeDaemonUpdates } from "../../features/settings/daemon-update";
 import { openSettings } from "../../features/settings/actions";
 import { setSettingsSection } from "../../features/settings/settings-section";
 import { leaveBoardForTab, openBoard } from "../../pages/board/board-bridge";
@@ -42,10 +40,6 @@ export function switchTab(target: TabId): void {
   }
 }
 
-function needsUpdate(): boolean {
-  return needsDaemonUpdate();
-}
-
 /**
  * Phone bottom navigation: Sessions / Board / Settings. Desktop keeps the rail.
  * While the phone is still booting or reconnecting the bar is already in place,
@@ -56,7 +50,6 @@ export function TabBar({ mode }: { mode: LayoutMode }) {
   // Not connected yet (booting, or the single computer cannot be reached).
   const locked = mode === "boot" || mode === "pick";
   const attention = useHerdAttentionCount();
-  const update = useSyncExternalStore(subscribeDaemonUpdates, needsUpdate);
   // Before the session is live, any count would be left over from a previous one.
   const count = locked ? 0 : attention;
   const tabs: Array<{ id: TabId; label: string; icon: typeof MessageSquare; badge?: string; dot?: boolean; aria?: string }> = [
@@ -64,8 +57,7 @@ export function TabBar({ mode }: { mode: LayoutMode }) {
       badge: count > 0 ? String(count) : undefined,
       aria: count > 0 ? t("tabs.attentionAria", { count: String(count) }) : undefined },
     { id: "board", label: t("tabs.board"), icon: LayoutDashboard },
-    { id: "settings", label: t("tabs.settings"), icon: Settings, dot: update,
-      aria: update ? t("tabs.updateAria") : undefined },
+    { id: "settings", label: t("tabs.settings"), icon: Settings },
   ];
   return (
     <nav className="tab-bar" aria-label={t("tabs.aria")}>
