@@ -37,7 +37,7 @@ func TestLegacyLinuxAdoptsDeletedExecutable(t *testing.T) {
 		t.Fatal("expected legacy interface")
 	}
 	// Atomic replacement leaves /proc/PID/exe referring to the old, deleted inode.
-	if err := replaceExecutable(layout.ExecPath, append(image, '\n')); err != nil {
+	if err := writeExecutable(layout.ExecPath, append(image, '\n')); err != nil {
 		t.Fatal(err)
 	}
 	exe, err := os.Readlink("/proc/" + strconv.Itoa(child.cmd.Process.Pid) + "/exe")

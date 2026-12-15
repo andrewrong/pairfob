@@ -11,9 +11,6 @@ import { happy, resetBoardTestDOM } from "../../test-support/dom";
 // fetch — not source-string assertions.
 await resetBoardTestDOM();
 
-const telemetry = await import("../lib/telemetry");
-telemetry.setTelemetrySender(() => {});
-
 const { startApplication, stopApplication, applicationIsRunning } = await import("./bootstrap");
 const { connectionStore, phase, setPhase, applyPairingFragment } = await import("../features/connection/connection-store");
 const { visibleNotice } = await import("./notices-store");
@@ -216,7 +213,6 @@ beforeEach(async () => {
   fetchLog = installConfigFetch();
   originalFetch = globalThis.fetch;
   globalThis.fetch = fetchLog.fetch as typeof fetch;
-  telemetry.resetTelemetry();
 });
 
 afterEach(async () => {
@@ -230,7 +226,6 @@ afterEach(async () => {
   else delete (globalThis as Record<string, unknown>).indexedDB;
   if (originalOnline) Object.defineProperty(navigator, "onLine", originalOnline);
   else delete (navigator as unknown as Record<string, unknown>).onLine;
-  telemetry.resetTelemetry();
 });
 
 describe("cold-start origin config recovery", () => {

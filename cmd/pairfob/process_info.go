@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -11,6 +12,8 @@ import (
 
 	"pairfob/internal/admin"
 )
+
+const maxUpdateBytes = 64 << 20 // cap for reading an executable image
 
 func newProcessInfo(dir string) (admin.ProcessInfo, error) {
 	exe, err := resolvedExecutable()
@@ -61,4 +64,9 @@ func (a liveAdmin) StopProcess() {
 	if a.stop != nil {
 		a.stop()
 	}
+}
+
+func sha256Hex(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }

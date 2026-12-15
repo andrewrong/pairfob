@@ -61,9 +61,9 @@ func TestResolvePhoneByLabelAndIndex(t *testing.T) {
 	}
 }
 
-func TestHelpListsPairPhonesUpdateDoctor(t *testing.T) {
+func TestHelpListsPairPhonesDoctor(t *testing.T) {
 	usage := commandUsage
-	for _, want := range []string{"pairfob pair", "pairfob list", "pairfob forget", "pairfob update", "pairfob doctor"} {
+	for _, want := range []string{"pairfob pair", "pairfob list", "pairfob forget", "pairfob doctor"} {
 		if !strings.Contains(usage, want) {
 			t.Fatalf("help missing %s", want)
 		}

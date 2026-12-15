@@ -95,7 +95,6 @@ pairfob list                # paired devices
 pairfob forget 1            # unpair by index or name
 pairfob doctor              # diagnose this computer (never changes anything)
 pairfob setup               # check, optionally install, and start Herdr
-pairfob update              # released binaries only; rebuild this checkout to update it
 pairfob quota-setup-claude  # enable Claude subscription quota collection
 pairfob service status      # login service: start / stop / restart / install / uninstall
 ```

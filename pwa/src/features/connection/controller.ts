@@ -1,5 +1,4 @@
 import { bindInactiveNetworkPreference } from "../settings/network-preference";
-import { acceptDaemonVersion, markDaemonConfigIncompatible } from "../settings/daemon-update";
 import { t } from "../../lib/i18n";
 import type { NetworkMode } from "../../lib/network-mode";
 import { deleteCredential, loadCatalog, rememberLastUsed, saveCredential } from "../../lib/credentials";
@@ -46,7 +45,6 @@ import { leavePaneScreen } from "../../app/navigation-store";
 import { messageOf, sessionEventNotice } from "../../lib/notices";
 import { resetPaneView } from "../session/session-store";
 import { wsURLForOrigin } from "./connection-store";
-import { track } from "../../lib/telemetry";
 import { applyComposeDraft, bumpViewIncarnation, captureComposeDraft, currentViewIncarnation, parkComposeView } from "../session/drafts/compose-drafts";
 import { clearAgentTraceCache } from "../../lib/agent-trace-cache";
 import { clearBoardPreviews } from "../board/preview/store";
@@ -134,8 +132,6 @@ const connectComputerSession: SessionConnector = (credential, observeP2PAttempt)
 	 p2p: false,
     networkMode: connectionStore.get().networkMode,
     onP2PAttempt: (observation) => {
-      const { result, extra } = observation;
-      track("pwa_p2p", { result, extra });
       // Forward the finished observation into the pool's connector channel: it
       // records attempts that land before bind (adopted later as the entry's
       // lastP2PAttempt) and routes later ones to the bound lifecycle listener.
@@ -186,7 +182,6 @@ const lifecyclePorts: LifecyclePorts = {
   refreshRuntime: () => recoverVisibleSession(),
   resetPaneReads: resetPaneReadRequests,
   setRefreshIdle: () => setRefreshBusy(false),
-  track,
   origin: () => location.origin,
 };
 
@@ -271,8 +266,6 @@ function onSessionEvent(daemonId: string, session: LiveSession, event: SessionEv
 }
 
 const runtimePorts = {
-  acceptDaemonVersion,
-  markDaemonConfigIncompatible,
   saveCredential,
   reloadComputers,
   refreshFromSession: () => refreshFromSession(),

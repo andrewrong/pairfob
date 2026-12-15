@@ -83,10 +83,6 @@ func runDaemon(store *state.Store, sock string) error {
 		return err
 	}
 	defer ln.Close()
-	completeUpdateBoot, err := beginUpdateBoot(store.Dir)
-	if err != nil {
-		return fmt.Errorf("update recovery: %w", err)
-	}
 	logDir, err := configuredLogDir(store.Dir)
 	if err != nil {
 		return err
@@ -138,7 +134,6 @@ func runDaemon(store *state.Store, sock string) error {
 	// committed files. Ordinary disconnects do not call this.
 	defer eng.CloseUploads()
 	eng.Build = version
-	eng.Updater = newRemoteUpdater(store.Dir)
 	if err := eng.EnsureDaemonID(); err != nil {
 		return fmt.Errorf("daemon identity: %w", err)
 	}
@@ -172,9 +167,6 @@ func runDaemon(store *state.Store, sock string) error {
 		return err
 	}
 
-	if err := completeUpdateBoot(); err != nil {
-		return fmt.Errorf("complete update: %w", err)
-	}
 	log.Printf("pairfob admin %s daemon_id %s", sock, target.DaemonID)
 	err = admin.Serve(ln, liveAdmin{eng: eng, store: store, origin: origin, process: process, stop: func() { _ = ln.Close() }})
 	if errors.Is(err, net.ErrClosed) {

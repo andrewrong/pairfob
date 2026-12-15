@@ -20,7 +20,7 @@ func TestInstallScriptDownloadsVerifiesAndInstalls(t *testing.T) {
 	name := artifactName(runtime.GOOS, runtime.GOARCH)
 	payload := []byte("#!/bin/sh\necho pairfob-fixture\n")
 	payload = installerFixturePayload(payload)
-	server := httptest.NewServer(updateFixture(name, "test", payload))
+	server := httptest.NewServer(releaseFixture(name, "test", payload))
 	t.Cleanup(server.Close)
 
 	prefix := t.TempDir()
@@ -72,7 +72,7 @@ func TestInstallScriptDoesNotEnrollWithoutOptionalArgs(t *testing.T) {
 	name := artifactName(runtime.GOOS, runtime.GOARCH)
 	payload := []byte("#!/bin/sh\nprintf 'pairfob-fixture'\nprintf ' <%s>' \"$@\"\nprintf '\\n'\n")
 	payload = installerFixturePayload(payload)
-	server := httptest.NewServer(updateFixture(name, "test", payload))
+	server := httptest.NewServer(releaseFixture(name, "test", payload))
 	t.Cleanup(server.Close)
 
 	cmd := exec.Command("sh", script, "--skip-herdr-check", "--no-service", "--prefix", t.TempDir())
@@ -109,7 +109,7 @@ func TestInstallScriptReinstallMigratesLegacyServiceWithDownloadedBinary(t *test
 	name := artifactName(runtime.GOOS, runtime.GOARCH)
 	payload := []byte("#!/bin/sh\nprintf 'downloaded %s\\n' \"$*\" >>\"$PAIRFOB_TEST_SERVICE_LOG\"\n")
 	payload = installerFixturePayload(payload)
-	server := httptest.NewServer(updateFixture(name, "test", payload))
+	server := httptest.NewServer(releaseFixture(name, "test", payload))
 	t.Cleanup(server.Close)
 
 	prefix := t.TempDir()
@@ -143,7 +143,7 @@ func TestInstallScriptReinstallRemovesCurrentAndLegacyServices(t *testing.T) {
 	name := artifactName(runtime.GOOS, runtime.GOARCH)
 	payload := []byte("#!/bin/sh\nprintf 'downloaded %s\\n' \"$*\" >>\"$PAIRFOB_TEST_SERVICE_LOG\"\n")
 	payload = installerFixturePayload(payload)
-	server := httptest.NewServer(updateFixture(name, "test", payload))
+	server := httptest.NewServer(releaseFixture(name, "test", payload))
 	t.Cleanup(server.Close)
 
 	prefix := t.TempDir()
@@ -175,7 +175,7 @@ func TestInstallScriptKeepsLegacyBinaryWhenMigrationFails(t *testing.T) {
 	name := artifactName(runtime.GOOS, runtime.GOARCH)
 	payload := []byte("#!/bin/sh\nif [ \"$*\" = 'service migrate-legacy' ]; then exit 43; fi\n")
 	payload = installerFixturePayload(payload)
-	server := httptest.NewServer(updateFixture(name, "test", payload))
+	server := httptest.NewServer(releaseFixture(name, "test", payload))
 	t.Cleanup(server.Close)
 
 	prefix := t.TempDir()

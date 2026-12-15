@@ -1,7 +1,4 @@
 import { WorktreeProgressList } from "../../operations/worktree-progress";
-// Not this slice: the daemon update banner stays with its own owner. The phone
-// shows it in Settings; the desktop rail keeps the compact notice.
-import { DaemonUpdate } from "../../settings/daemon-update-view";
 import { ListGroupControl } from "./herd-controls";
 import type { HerdActions } from "../actions";
 import type { HerdViewModel } from "../model/herd-view";
@@ -13,8 +10,8 @@ import { indexedStyle } from "./indexed";
 
 /**
  * The herd list: pending worktree jobs, then either the empty state or the
- * projected sections. The desktop rail also carries the compact daemon update
- * and the grouping control; the phone page moves both to the header / Settings.
+ * projected sections. The desktop rail also carries the grouping control; the
+ * phone page moves it to the header.
  */
 export function HerdList({ view, actions, variant = "page" }: {
   view: HerdViewModel;
@@ -24,7 +21,6 @@ export function HerdList({ view, actions, variant = "page" }: {
   const groups = view.groups;
   return (
     <>
-      {variant === "rail" ? <DaemonUpdate compact /> : null}
       <WorktreeProgressList />
       {variant === "rail" ? <ListGroupControl /> : null}
       {view.loading ? <HerdSkeleton /> : view.empty ? <HerdEmpty empty={view.empty} actions={actions} /> : (

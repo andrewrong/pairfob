@@ -49,6 +49,5 @@ export type LifecyclePorts = SessionLeavePorts &
   NoticePorts &
   CredentialPorts &
   ObservationPorts & {
-    track(name: string, data?: Record<string, string>): void;
     origin(): string;
   };

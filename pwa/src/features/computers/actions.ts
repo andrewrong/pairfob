@@ -21,7 +21,6 @@ import { computerTitle } from "../../lib/computer-catalog";
 import { deleteCredential } from "../../lib/credentials";
 import { t } from "../../lib/i18n";
 import { ProtocolError, type PairResult } from "../../lib/protocol/client";
-import { track } from "../../lib/telemetry";
 import {
   closeComputerSession, establish, landAfterDisconnect, refreshFromSession, reloadComputers,
   startPolling, stopPolling,
@@ -83,10 +82,8 @@ export function computersPageInput(withBack: boolean, desk: boolean, snapshots: 
 }
 
 export async function resumeComputer(pair: PairResult): Promise<void> {
-  track("pwa_resume", { extra: "start" });
   try {
     await establish(pair);
-    track("pwa_resume", { result: "ok" });
   } catch (error) {
     await landAfterDisconnect({
       daemonId: pair.daemonId,
@@ -128,7 +125,6 @@ export function beginAddComputer(): void {
   if (current === "pairing" || current === "resuming") return;
   advanceComputersFlow();
   abortPairingInput();
-  track("pwa_add_computer");
   // Stop polling before publishing phase/notice. A visible-notice subscriber
   // can cancel Add synchronously and startPolling; an outer stop after that
   // would shut the restored owner down.

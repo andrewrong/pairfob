@@ -1,5 +1,4 @@
 import { setLang, lang, applyDocumentLang } from "../src/lib/i18n";
-import { setTelemetrySender, resetTelemetry } from "../src/lib/telemetry";
 import { bindRippleSurface } from "../src/lib/dom";
 import { bindLegacyGestureBoundary } from "../src/lib/gesture-boundary";
 import { commitView } from "../src/app/host";
@@ -64,7 +63,6 @@ export async function createFixtureAPI(language: "zh" | "en", initialScene: stri
 
   setLang(language);
   applyDocumentLang();
-  setTelemetrySender((body) => record("lifecycle", "telemetry", [JSON.parse(body)]));
 
   // Explicit browser adapters, released on teardown.
   const onVisibility = () => handleFullTerminalVisibility(document.visibilityState === "hidden");
@@ -106,7 +104,6 @@ export async function createFixtureAPI(language: "zh" | "en", initialScene: stri
   function dispose(): void {
     for (const stop of stops.splice(0)) stop();
     registerSessionOwnerPreparer(null);
-    resetTelemetry();
     disposeTerminalShell();
     if (isAppMounted()) unmountApp();
     session.dispose();
@@ -156,7 +153,6 @@ export async function createFixtureAPI(language: "zh" | "en", initialScene: stri
     guidedScrollController.dispose();
     releaseBoardScroll();
     disposeFullTerminal();
-    resetTelemetry();
     // Promise dialogs own detached roots and are removed here; a dialog whose
     // open state lives in a domain (data-state-portal) is only closed — the
     // domain reset below unmounts it through React.

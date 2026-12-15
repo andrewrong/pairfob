@@ -84,7 +84,6 @@ pairfob list                # 已配对设备
 pairfob forget 1            # 按序号或名字解除配对
 pairfob doctor              # 检查这台电脑（只诊断，不改任何东西）
 pairfob setup               # 检查 Herdr，按需安装并启动
-pairfob update              # 仅适用于发行版；当前源码版要重新构建
 pairfob quota-setup-claude  # 开启 Claude 订阅余量采集
 pairfob service status      # 登录服务：start / stop / restart / install / uninstall
 ```

@@ -42,7 +42,6 @@ import {
 import type { AgentTraceItem, AgentTracePage } from "../../../lib/operations";
 import { ProtocolError } from "../../../lib/protocol/errors";
 import { messageOf } from "../../../lib/notices";
-import { track } from "../../../lib/telemetry";
 import { reconcileAmbiguousMutation } from "../../connection/mutations";
 import {
   capturePromptRequest,
@@ -258,13 +257,6 @@ export function emptySpec(working: boolean): AgentEmptySpec {
   });
 }
 
-function traceLatencyBucket(ms: number): string {
-  if (ms < 100) return "lt_100ms";
-  if (ms < 500) return "lt_500ms";
-  if (ms < 2_000) return "lt_2s";
-  return "gte_2s";
-}
-
 function syncOlderButton(): void { publishAgentChatUI(); }
 
 export function stickAgentStream(): void {
@@ -457,9 +449,6 @@ async function performAgentTraceRefresh(older = false): Promise<boolean> {
   if (older && !olderRequest) return false;
   const request = ++traceRequest;
   const ownerVersion = currentTraceOwnerVersion();
-  const measureColdLoad = !older && chatSnapshot().agentTraceLoadState === "cold" && !chatSnapshot().agentTraceItems.length;
-  const startedAt = Date.now();
-  let measured = false;
   batch(() => {
     setTraceBusy(true);
     if (!older && !chatSnapshot().agentTraceItems.length && !chatSnapshot().agentTracePending) setTraceLoadState("loading");
@@ -477,13 +466,6 @@ async function performAgentTraceRefresh(older = false): Promise<boolean> {
       const isOlder = target.cursor !== null || target.sessionIndex > 0;
       const page = await session.agentTrace(paneId, target.cursor, TRACE_PAGE, ...sessionIndexArg(target));
       if (retiredTrace(request, ownerVersion, session, paneId)) return false;
-      if (measureColdLoad && !measured) {
-        track("pwa_agent_trace", {
-          result: page.items.length ? "content" : "empty",
-          extra: traceLatencyBucket(Date.now() - startedAt),
-        });
-        measured = true;
-      }
       const beforeStream = streamEl();
       const beforeSnapshot = chatSnapshot();
       // Read the posture at publication time: the reader may have scrolled up
@@ -528,10 +510,6 @@ async function performAgentTraceRefresh(older = false): Promise<boolean> {
   } catch (error) {
     if (retiredTrace(request, ownerVersion, session, paneId)) return false;
     const code = error instanceof ProtocolError ? error.code : "";
-    if (measureColdLoad && !measured) {
-      track("pwa_agent_trace", { result: code || "failed", extra: traceLatencyBucket(Date.now() - startedAt) });
-      measured = true;
-    }
     if (code === "transcript_unavailable") {
       // Auto chose this view and there is nothing to read: fall back without turning Auto into a choice.
       if (!older && paneTermMode(paneId) === "auto" && !chatSnapshot().agentTraceItems.length && !chatSnapshot().agentTracePending) {

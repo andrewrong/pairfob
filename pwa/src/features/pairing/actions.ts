@@ -22,7 +22,6 @@ import { normalizeCrockford } from "../../lib/protocol/bytes";
 import { pairOverWS, ProtocolError, type PairInput } from "../../lib/protocol/client";
 import { friendlyDeviceLabel, pairErrorField, shouldForgetPairFragment, type PairErrorField, type PairStepKey } from "../../lib/ui-model";
 import { saveCredential } from "../../lib/credentials";
-import { track } from "../../lib/telemetry";
 import type { ConnectNotice, ConnectViewInput } from "./model";
 import {
   claimPairingAttempt, claimPairingTransport, clearPairingTransport, pairingPageOwner, pairingTransportAbortFor,
@@ -165,7 +164,6 @@ export async function beginPairing(rawCode: string): Promise<void> {
     clearPairingTransport(abort);
     return;
   }
-  track("pwa_pairing_start", { extra: scanned ? "qr" : "manual" });
   let reached: PairStepKey = "channel";
   try {
     let relay = wsURL();
@@ -203,12 +201,10 @@ export async function beginPairing(rawCode: string): Promise<void> {
       setAddingComputer(false);
     });
     clearPairingTransport(abort);
-    track("pwa_pairing_result", { result: "ok", extra: scanned ? "qr" : "manual" });
     await resumeComputer(pair);
   } catch (error) {
     if (!pairingErrorStillOwned(work, abort, page)) return;
     const code = error instanceof ProtocolError ? error.code : "";
-    track("pwa_pairing_result", { result: code || "failed", extra: scanned ? "qr" : "manual" });
     if (code === "pairing_cancelled") {
       landCancelledPairing(abort, work);
       return;

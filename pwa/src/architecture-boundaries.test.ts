@@ -24,7 +24,7 @@ const sourceRoot = fileURLToPath(new URL(".", import.meta.url));
 const controllerModules = [
   "live", "live-operations", "live-settings", "live-state", "live-polling",
   "mutations", "notifications", "workspace", "computers", "computer-sessions",
-  "pairing", "daemon-update", "main", "poll",
+  "pairing", "main", "poll",
 ];
 
 /** Everything below a page: the controllers plus global state and the paint loop. */
@@ -179,8 +179,6 @@ const layers: LayerPolicy[] = [
     prohibitedRoots: ["ui/", "pages/", "app/"],
     exclude: [
       "features/settings/actions",
-      "features/settings/daemon-update",
-      "features/settings/daemon-update-view",
       "features/settings/language",
       "features/settings/network-preference",
       "features/settings/notifications",
@@ -295,8 +293,6 @@ describe("architecture layer boundaries", () => {
     expect(connectedAdapters("features/pairing")).toEqual(["features/pairing/actions"]);
     expect(connectedAdapters("features/settings")).toEqual([
       "features/settings/actions",
-      "features/settings/daemon-update",
-      "features/settings/daemon-update-view",
       "features/settings/language",
       "features/settings/network-preference",
       "features/settings/notifications",

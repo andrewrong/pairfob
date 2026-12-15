@@ -5,7 +5,6 @@ export const zhShell = {
   "tabs.board": "画板",
   "tabs.settings": "设置",
   "tabs.attentionAria": "{count} 个会话需要你处理",
-  "tabs.updateAria": "有可用更新",
   "host.aria": "{host}，{status}，打开电脑面板",
   "host.sheetTitle": "电脑",
   "host.retry": "重试连接",

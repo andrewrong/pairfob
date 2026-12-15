@@ -278,8 +278,6 @@ class ReconnectingSession implements LiveSession {
   ping = (t: number) => this.readRPC("Ping", { t_ms: t });
   agentInspect = async (paneId: string) => parseAgentInspection(await this.readRPC("AgentInspect", { pane_id: paneId }));
   agentQuota = async () => parseAgentQuota(await this.readRPC("AgentQuota", {}, 12_000));
-  daemonUpdateStatus = () => this.readRPC("DaemonUpdateStatus", {});
-  daemonUpdate = (target: string) => this.trackedMutation("DaemonUpdate", { target });
   getConfig = async (): Promise<Record<string, unknown>> => {
     const requestToken = ++this.configRequest;
     // Fail closed from the instant a refresh starts: the capability is only

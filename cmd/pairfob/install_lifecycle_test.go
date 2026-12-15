@@ -25,7 +25,7 @@ func TestInstallerLifecycleFailuresDoNotClaimReady(t *testing.T) {
 			os.WriteFile(dest, old, 0700)
 			payload := []byte("#!/bin/sh\nif [ \"$1\" = service ] && [ \"$2\" = \"$PAIRFOB_TEST_FAIL_PHASE\" ]; then echo 'cannot verify runtime' >&2; exit 42; fi\nexit 0\n")
 			payload = installerFixturePayload(payload)
-			server := httptest.NewServer(updateFixture(artifactName(runtime.GOOS, runtime.GOARCH), "v1.1.1", payload))
+			server := httptest.NewServer(releaseFixture(artifactName(runtime.GOOS, runtime.GOARCH), "v1.1.1", payload))
 			defer server.Close()
 			cmd := exec.Command("sh", filepath.Join(repoRoot(t), "scripts/install.sh"), "--skip-herdr-check", "--prefix", prefix)
 			cmd.Env = append(os.Environ(), "PAIRFOB_DOWNLOAD_BASE="+server.URL, "PAIRFOB_TEST_FAIL_PHASE="+phase)

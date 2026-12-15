@@ -25,7 +25,6 @@ import {
 import { applyCapabilities, setOperationBusy } from "../src/features/operations/capabilities-store";
 import { clearNotice, showError } from "../src/app/notices-store";
 import { resetComposeDrafts } from "../src/features/session/drafts/compose-drafts";
-import { acceptDaemonVersion, checkDaemonRelease } from "../src/features/settings/daemon-update";
 import { clearBoardPreviews } from "../src/features/board/preview/store";
 import { refreshBoardPreviews } from "../src/features/board/preview/refresh";
 import { setQuotaSnapshot } from "../src/features/agent-quota/store";
@@ -334,8 +333,6 @@ export async function applyScene(name: string, session: FixtureSession): Promise
     if (name === "settings-devices") applyDeviceList(data.devices());
     if (name === "settings-loading") { applyDeviceList([]); setPushEnabled(null); beginSettingsRead(); }
     if (name === "settings-error") { setDevicesError(t("err.devicesLoad")); setPushConfigError(t("err.pushStatusLoad")); }
-    acceptDaemonVersion({ build: "v2.4.0" });
-    await checkDaemonRelease();
   }
   if (name.startsWith("quota")) {
     setScreen("quota");

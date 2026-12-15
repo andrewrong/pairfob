@@ -354,8 +354,7 @@ describe("React desktop routing", () => {
     expect(app().querySelector(".rail .notice")).toBeNull();
     expect(app().querySelector(".main .notice")?.textContent).toBe("choose a pane");
     expect(app().querySelector(".main-empty")).not.toBeNull();
-    expect(app().querySelectorAll(".daemon-update-host")).toHaveLength(1);
-    expect(app().querySelector(".rail .daemon-update-host + .seg")).not.toBeNull();
+    expect(app().querySelector(".rail .seg")).not.toBeNull();
   });
 
   test("desktop settings pages take precedence over a remembered selected pane", () => {

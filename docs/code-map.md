@@ -43,7 +43,7 @@ IPv4 地址，并仅在该地址的 18474 端口启动 `internal/tailnet`。无�
 | --- | --- |
 | `main.go` | 启动、旧 hosted 状态迁移、Tailnet gateway、管理 socket |
 | `pair.go`、`phones.go`、`doctor.go` | 用户命令、配对和诊断 |
-| `setup*.go`、`update_*.go` | Herdr 安装/检查和二进制更新 |
+| `setup*.go` | Herdr 安装/检查 |
 | `service_*.go` | macOS/Linux 用户级服务生命周期 |
 
 ### `internal/tailnet`

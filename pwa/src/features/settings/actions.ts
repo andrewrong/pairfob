@@ -12,11 +12,9 @@ import { t } from "../../lib/i18n";
 import { parseRuntimeOperationsConfig } from "../../lib/operations";
 import { haptic } from "../../shared/ui/dom/feedback";
 import { reportMutationError } from "../connection/mutations";
-import { track } from "../../lib/telemetry";
 import { bindSessionOwnerFromLive } from "../../features/session/bind-live";
 import { applyComposeDraft, bumpViewIncarnation, parkComposeView } from "../session/drafts/compose-drafts";
 import { isDesk } from "../../app/viewport";
-import { acceptDaemonVersion, checkDaemonRelease, markDaemonConfigIncompatible } from "./daemon-update";
 import { refreshAgentQuota } from "../agent-quota/actions";
 import { setSettingsSection, type SettingsSection } from "./settings-section";
 
@@ -50,7 +48,6 @@ export function openSettings(): void {
   if (currentScreen() === "pane") parkComposeView();
   goToScreen("settings");
   commitView();
-  track("pwa_settings");
   void refreshSettings();
 }
 
@@ -85,7 +82,6 @@ async function hasLocalPushSubscription(): Promise<boolean> {
 }
 
 export async function refreshSettings(): Promise<void> {
-  void checkDaemonRelease();
   void refreshAgentQuota();
   const session = liveSession();
   const request = beginSettingsRead();
@@ -106,14 +102,10 @@ export async function refreshSettings(): Promise<void> {
   }
   if (!settingsReadStillOwned(request, session)) return;
   if (config.status === "fulfilled") {
-    acceptDaemonVersion(config.value);
-    if (!settingsReadStillOwned(request, session)) return;
     try {
       parseRuntimeOperationsConfig(config.value);
       setPushEnabled(config.value.push_enabled === true);
     } catch {
-      markDaemonConfigIncompatible();
-      if (!settingsReadStillOwned(request, session)) return;
       setPushEnabled(null);
       if (!settingsReadStillOwned(request, session)) return;
       setPushConfigError(t("err.pushConfigBad"));
