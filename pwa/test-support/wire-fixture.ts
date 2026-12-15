@@ -4,7 +4,7 @@ import { ProtocolError } from "../src/lib/protocol/errors";
 
 // A minimal encrypted transport fixture: the relay Wire is real
 // AEAD epochs the production SessionTransport drives. Negotiation I/O is stubbed
-// in the test; the wire itself answers Ping and WorkspaceMediaClose.
+// in the test; the wire itself answers Ping.
 export function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((r) => (resolve = r));
@@ -49,7 +49,6 @@ export class Wire {
     this.requests.push(req);
     this.seen.get(req.op)?.resolve(req);
     if (req.op === "Ping") queueMicrotask(() => this.reply(req, { t: req.params.t_ms }));
-    if (req.op === "WorkspaceMediaClose") queueMicrotask(() => this.reply(req, { handle: req.params.handle, closed: true }));
   }
 
   wait(op: string) {

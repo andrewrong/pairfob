@@ -13,8 +13,6 @@ import {
   type WorkspaceReturnView,
   type WorkspaceSnapshot,
 } from "./model";
-import { emptyMediaView } from "./media-model";
-import { WorkspaceMediaLoader } from "./media-loader";
 
 export type { WorkspaceSnapshot };
 export { WORKSPACE_PENDING_DELAY_MS };
@@ -53,7 +51,6 @@ let fileSlot = nestedSlot(undefined, null as WorkspaceFile | null);
 let diffSlot = nestedSlot(undefined, null as GitDiff | null);
 let statusSlot = nestedSlot(undefined, null as GitStatus | null);
 let branchesSlot = nestedSlot(undefined, null as GitBranches | null);
-let mediaSlot = nestedSlot(undefined, emptyMediaView());
 
 /** Staged compatibility object. Nested fields are clones, not snapshot aliases. */
 export const workspaceModel: WorkspaceModel = emptyWorkspaceModel();
@@ -71,7 +68,6 @@ function publishNested(): void {
   diffSlot = nestedSlot(diffSlot, model.diff);
   statusSlot = nestedSlot(statusSlot, model.status);
   branchesSlot = nestedSlot(branchesSlot, model.branches);
-  mediaSlot = nestedSlot(mediaSlot, model.media);
 }
 
 function freezeSnapshot(next: WorkspaceModel, reveal: boolean, epoch: number): WorkspaceSnapshot {
@@ -96,7 +92,6 @@ function freezeSnapshot(next: WorkspaceModel, reveal: boolean, epoch: number): W
     && snapshot.changeLimit === next.changeLimit
     && snapshot.changeGroupsExpanded === groups
     && snapshot.branches === branchesSlot.frozen
-    && snapshot.media === mediaSlot.frozen
     && snapshot.loading === next.loading
     && snapshot.loadingMore === next.loadingMore
     && snapshot.loadingBranches === next.loadingBranches
@@ -125,7 +120,6 @@ function freezeSnapshot(next: WorkspaceModel, reveal: boolean, epoch: number): W
     changeLimit: next.changeLimit,
     changeGroupsExpanded: groups,
     branches: branchesSlot.frozen,
-    media: mediaSlot.frozen,
     loading: next.loading,
     loadingMore: next.loadingMore,
     loadingBranches: next.loadingBranches,
@@ -158,7 +152,6 @@ function syncCompatibilityModel(): void {
   workspaceModel.changeLimit = snapshot.changeLimit;
   workspaceModel.changeGroupsExpanded = { ...snapshot.changeGroupsExpanded };
   workspaceModel.branches = branchesSlot.compat;
-  workspaceModel.media = mediaSlot.compat;
   workspaceModel.loading = snapshot.loading;
   workspaceModel.loadingMore = snapshot.loadingMore;
   workspaceModel.loadingBranches = snapshot.loadingBranches;
@@ -180,7 +173,7 @@ function emit(notify = true): void {
   for (const listener of [...listeners]) listener();
 }
 
-const NESTED_MODEL_KEYS = ["descriptor", "entries", "file", "diff", "status", "branches", "media", "changeGroupsExpanded"] as const;
+const NESTED_MODEL_KEYS = ["descriptor", "entries", "file", "diff", "status", "branches", "changeGroupsExpanded"] as const;
 
 function ownPatch(patch: Partial<WorkspaceModel>): Partial<WorkspaceModel> {
   const next: Partial<WorkspaceModel> = { ...patch };
@@ -206,17 +199,11 @@ function retirePending(): void {
   clearWorkspacePendingReveal();
   workspaceScope = null;
   adoptDiffNoteScope(null);
-  // Drop every owned media resource (AbortController, blob URL, remote handle)
-  // when the session/pane/root/identity is retired. Media view resets too; any
-  // in-flight media load has both its ticket and media generation invalidated.
-  mediaGeneration++;
-  mediaResources.release();
   model = {
     ...model,
     loading: false,
     loadingMore: false,
     loadingBranches: false,
-    media: emptyMediaView(),
     revealNav: false,
     revealFile: false,
     revealDiff: false,
@@ -496,31 +483,6 @@ export function invalidateWorkspaceFiles(session: Session, root: string): void {
   readCaches.get(session)?.invalidate(root);
 }
 
-// The media loader is a private owner lifetime (AbortController/URL/handle). It
-// is never part of the snapshot; a single instance survives across loads and is
-// cancelled/released only when the workspace itself is retired.
-const mediaResources = new WorkspaceMediaLoader();
-
-// Independent media-operation generation. A ticket proves session/pane/root/content
-// ownership, but two media loads on the SAME owner (e.g. a fast switch that keeps
-// content) still need an ordering token so a stale continuation neither starts a
-// loader RPC nor publishes after a newer load / a loading-publication retirement.
-let mediaGeneration = 0;
-
-/** Claim the newest media generation. Any older in-flight media action is stale. */
-export function claimMediaGeneration(): number {
-	mediaGeneration++;
-	return mediaGeneration;
-}
-
-export function currentMediaGeneration(): number {
-	return mediaGeneration
-}
-
-/** Current owned media loader. Actions hold this while a load is in flight. */
-export function workspaceMediaLoader(): WorkspaceMediaLoader {
-  return mediaResources;
-}
 
 export function workspacePaneCwd(paneId: string): string | undefined {
   return dashboardStore.get().agents.find((pane) => pane.paneId === paneId)?.cwd;

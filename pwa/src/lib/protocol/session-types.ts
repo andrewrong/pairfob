@@ -35,11 +35,6 @@ import type {
   WorkspaceDirectoryPage,
   WorkspaceFile,
 } from "../workspace.ts";
-import type {
-  WorkspaceMediaChunk,
-  WorkspaceMediaClose,
-  WorkspaceMediaOpen,
-} from "./workspace-media.ts";
 
 export interface SessionEvent {
   type: "checking" | "connected" | "disconnected" | "reconnecting" | "latency" | "poke" | "terminal" | "terminal_frame" | "terminal_closed";
@@ -97,9 +92,6 @@ export type LiveSession = {
   workspaceOpen: (paneId: string) => Promise<WorkspaceDescriptor>;
   workspaceList: (paneId: string, path?: string, cursor?: string, limit?: number) => Promise<WorkspaceDirectoryPage>;
   workspaceRead: (paneId: string, path: string) => Promise<WorkspaceFile>;
-  workspaceMediaOpen: (paneId: string, path: string) => Promise<WorkspaceMediaOpen>;
-  workspaceMediaRead: (handle: string, offset: number, length: number) => Promise<WorkspaceMediaChunk>;
-  workspaceMediaClose: (handle: string) => Promise<WorkspaceMediaClose>;
   /** Optional attachment uploads; absent on older daemons and mocks. */
   workspaceUploadBegin?: (input: UploadBeginInput) => Promise<UploadState>;
   workspaceUploadWrite?: (input: UploadWriteInput) => Promise<UploadState>;

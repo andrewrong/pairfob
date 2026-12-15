@@ -96,8 +96,6 @@ export function createSession(source: SessionSource = {}): FixtureSession {
     workspaceOpen: (paneId: string) => request("workspaceOpen", [paneId], data.descriptor),
     workspaceList: (paneId: string, path = "", cursor?: string) => request("workspaceList", [paneId, path, cursor], () => data.directory(path)),
     workspaceRead: (paneId: string, path: string) => request("workspaceRead", [paneId, path], () => data.file(path)),
-    workspaceMediaOpen: (paneId: string, path: string) => request("workspaceMediaOpen", [paneId, path], () => data.mediaOpen(path)),
-    workspaceMediaRead: (handle: string, offset: number, length: number) => request("workspaceMediaRead", [handle, offset, length], () => data.mediaChunk(handle, offset, length)),
     workspaceMediaClose: (handle: string) => request("workspaceMediaClose", [handle], () => ({ handle, closed: true as const })),
     gitStatus: (paneId: string) => request("gitStatus", [paneId], data.status),
     gitDiff: (paneId: string, path: string, layer: "staged" | "worktree") => request("gitDiff", [paneId, path, layer], () => data.diff(path, layer)),

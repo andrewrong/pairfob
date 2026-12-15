@@ -110,9 +110,6 @@ func (s *sess) sendEpochLive() bool {
 }
 
 func (e *Engine) sendSessionFrame(s *sess, frame envelope.Frame) error {
-	if e.mediaSendHook != nil && s != nil {
-		e.mediaSendHook(s, frame)
-	}
 	if s == nil {
 		if e.Conn != nil {
 			return e.Conn.Send(frame)
@@ -197,11 +194,6 @@ type Engine struct {
 
 	reads observeGroup
 
-	media            *mediaRegistry
-	mediaTestHold    <-chan struct{}
-	mediaTestEntered chan<- struct{}
-	mediaSendHook    func(*sess, envelope.Frame)
-
 	uploads *uploadRegistry
 
 	traceWatch traceWatchState
@@ -246,7 +238,6 @@ func newEngine(hub *mux.Hub, conn mux.Conn, rt runtimeapi.Runtime, pk ed25519.Pu
 		nonceByDevice: map[string][]string{}, helloByDevice: map[string][]time.Time{},
 		runtimeMonitorTouches: map[string]time.Time{}, runtimeMonitorWake: make(chan struct{}, 1),
 		Journal: journal.NewDefault(), operations: map[string]*operationRecord{},
-		media:   newMediaRegistry(),
 		uploads: newUploadRegistry(),
 		Origin:  "https://pairfob.com", Banner: os.Stdout, PairingTTL: PairingTTLDefault,
 	}

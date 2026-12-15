@@ -7,8 +7,6 @@ import type {
   WorkspaceEntry,
   WorkspaceFile,
 } from "../../lib/workspace";
-import type { WorkspaceMediaView } from "./media-model";
-import { emptyMediaView } from "./media-model";
 
 export type WorkspaceTab = "files" | "changes";
 export type WorkspaceView = "browser" | "file" | "diff";
@@ -38,7 +36,6 @@ export type WorkspaceModel = {
   loadingMore: boolean;
   loadingBranches: boolean;
   error: string;
-  media: WorkspaceMediaView;
   revealNav: boolean;
   revealFile: boolean;
   revealDiff: boolean;
@@ -72,7 +69,6 @@ export type WorkspaceSnapshot = Readonly<{
   loadingMore: boolean;
   loadingBranches: boolean;
   error: string;
-  media: DeepReadonly<WorkspaceMediaView>;
   pendingReveal: boolean;
   notesEpoch: number;
   revealNav: boolean;
@@ -105,7 +101,6 @@ export function emptyWorkspaceModel(): WorkspaceModel {
     loadingMore: false,
     loadingBranches: false,
     error: "",
-    media: emptyMediaView(),
     revealNav: false,
     revealFile: false,
     revealDiff: false,
