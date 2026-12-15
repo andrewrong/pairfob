@@ -423,9 +423,6 @@ func (e *Engine) failTransportEpoch(s *sess) {
 	s.sendMu.Lock()
 	e.wipeSession(s)
 	s.sendMu.Unlock()
-	if s.transport == "p2p" && s.link != nil {
-		s.link.Close()
-	}
 }
 
 func (e *Engine) closeSession(rid [16]byte, code string, notify bool) {
@@ -463,9 +460,6 @@ func (e *Engine) closeSessionWithReason(rid [16]byte, code string, notify bool, 
 	s.sendMu.Lock()
 	e.wipeSession(s)
 	s.sendMu.Unlock()
-	if s.transport == "p2p" && s.link != nil {
-		s.link.Close()
-	}
 }
 
 func (e *Engine) closeDeviceSessions(deviceID, code string) {
@@ -491,9 +485,8 @@ func (e *Engine) deviceConnectedLocked(deviceID string) bool {
 	return false
 }
 
-// ResetTransport drops relay sessions and uncommitted direct candidates after
-// the daemon relay WebSocket dies. Established P2P sessions are independent of
-// that socket and remain live. Persistent credentials and daemon keys remain.
+// ResetTransport drops relay sessions after the daemon relay WebSocket dies.
+// Persistent credentials and daemon keys remain.
 // It returns true when an in-flight AEAD pairing had to be burned and a new slot should
 // be opened after reconnect.
 func (e *Engine) ResetTransport() bool {
@@ -501,9 +494,6 @@ func (e *Engine) ResetTransport() bool {
 	sessions := make([]*sess, 0, len(e.sessions))
 	records := make([]sessionCloseRecord, 0, len(e.sessions))
 	for rid, s := range e.sessions {
-		if s.transport == "p2p" && s.state == "established" {
-			continue
-		}
 		records = append(records, captureSessionClose(s))
 		s.state = "closed"
 		sessions = append(sessions, s)
@@ -532,9 +522,6 @@ func (e *Engine) ResetTransport() bool {
 		s.sendMu.Lock()
 		e.wipeSession(s)
 		s.sendMu.Unlock()
-		if s.transport == "p2p" && s.link != nil {
-			s.link.Close()
-		}
 	}
 	e.audit("relay_transport_reset", map[string]any{"sessions": len(sessions), "new_pair_required": needNewPair})
 	return needNewPair
@@ -587,4 +574,26 @@ func (e *Engine) RevokeDevice(deviceID string) error {
 	}
 	e.closeDeviceSessions(deviceID, "revoked")
 	return nil
+}
+
+type sessionCloseRecord struct {
+	deviceID  string
+	routeID   [16]byte
+	transport string
+	state     string
+}
+
+func captureSessionClose(s *sess) sessionCloseRecord {
+	return sessionCloseRecord{s.deviceID, s.routeID, s.transport, s.state}
+}
+
+func (e *Engine) auditSessionClose(event, reason, code string, record sessionCloseRecord) {
+	fields := map[string]any{
+		"device_id": record.deviceID, "route_id": hex.EncodeToString(record.routeID[:]),
+		"transport": record.transport, "state": record.state, "reason": reason, "build": e.Build,
+	}
+	if code != "" {
+		fields["code"] = code
+	}
+	e.audit(event, fields)
 }

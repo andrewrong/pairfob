@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -144,14 +145,9 @@ func TestReplyQueueFullFailsEpochWithoutRollingBackSeq(t *testing.T) {
 		t.Fatalf("seq at post-seal send=%d, want 1 consumed and not rolled back", seqAtSend)
 	}
 	waitSessionGone(t, engine, session.routeID)
-	select {
-	case <-link.closeCh:
-	case <-time.After(time.Second):
-		t.Fatal("full queue did not close the P2P link")
-	}
-	n, _, closed := link.snapshot()
-	if n != 0 || !closed {
-		t.Fatalf("frames=%d closed=%v, want no delivered ciphertext on the rejected send", n, closed)
+	n, _, _ := link.snapshot()
+	if n != 0 {
+		t.Fatalf("frames=%d, want no delivered ciphertext on the rejected send", n)
 	}
 	if engine.reply(session, "req_2", map[string]any{"ok": true}) {
 		t.Fatal("reply reused a failed epoch after the buffer could drain")
@@ -193,17 +189,12 @@ func TestTerminalPartialSendFailureDoesNotNotifyOnDeadLink(t *testing.T) {
 		t.Fatalf("prefix typ=%d", frames[0].Typ)
 	}
 	waitSessionGone(t, engine, session.routeID)
-	select {
-	case <-link.closeCh:
-	case <-time.After(time.Second):
-		t.Fatal("failed terminal epoch did not close the P2P link")
-	}
 	if engine.reply(session, "req_after", map[string]any{"t": 1}) {
 		t.Fatal("reply reused the failed terminal epoch")
 	}
-	nAfter, _, closed := link.snapshot()
-	if nAfter != 1 || !closed {
-		t.Fatalf("after drain frames=%d closed=%v", nAfter, closed)
+	nAfter, _, _ := link.snapshot()
+	if nAfter != 1 {
+		t.Fatalf("after drain frames=%d", nAfter)
 	}
 }
 
@@ -247,10 +238,18 @@ func TestFailedEpochCleanupDoesNotCloseReplacementAtSameRoute(t *testing.T) {
 	engine.byDevice[replacement.deviceID] = route
 	engine.mu.Unlock()
 	t.Cleanup(func() { stopSessionRPC(replacement) })
-	select {
-	case <-oldLink.closeCh:
-	case <-time.After(2 * time.Second):
-		t.Fatal("failed epoch did not finish pointer cleanup")
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		engine.mu.Lock()
+		closed := failed.state == "closed"
+		engine.mu.Unlock()
+		if closed {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("failed epoch did not finish pointer cleanup")
+		}
+		goruntime.Gosched()
 	}
 	if engine.Session(route) != replacement {
 		t.Fatal("cleanup removed or replaced the new session at the same route")
@@ -297,4 +296,13 @@ func TestSendFailureDropsSessionSoLaterInboundCannotUseGappedKeys(t *testing.T) 
 	if n != 0 {
 		t.Fatalf("dropped session still answered inbound FWD: %d", n)
 	}
+}
+
+func randomTestBytes(t *testing.T, size int) []byte {
+	t.Helper()
+	value := make([]byte, size)
+	if _, err := rand.Read(value); err != nil {
+		t.Fatal(err)
+	}
+	return value
 }

@@ -11,7 +11,6 @@ import (
 
 	"pairfob/internal/crypto/aead"
 	"pairfob/internal/envelope"
-	"pairfob/internal/mux"
 	"pairfob/internal/runtime"
 	"pairfob/internal/workspace"
 )
@@ -223,48 +222,6 @@ func TestMediaRepairRetirementOwnsSessionPointer(t *testing.T) {
 		}
 		if ctx.Err() == nil {
 			t.Fatal("SESSION_BOUND left retired media context/quota live")
-		}
-		assertMediaRetirementDrained(t, e)
-	})
-
-	t.Run("p2p-commit-migrates-and-close-drains-media", func(t *testing.T) {
-		relay, _ := mux.NewPipePair(16)
-		direct, _ := mux.NewPipePair(16)
-		e := NewEngine(nil, relay, runtime.NewFake())
-		oldRoute, newRoute := [16]byte{3}, [16]byte{4}
-		attempt := "p2p_0123456789abcdef"
-		parent := &sess{
-			routeID: oldRoute, deviceID: "dev_upgrade", state: "established", transport: "relay", link: relay,
-			c2s: &aead.Direction{Key: make([]byte, 32), Dir: aead.DirClient},
-			s2c: &aead.Direction{Key: make([]byte, 32), Dir: aead.DirServer},
-		}
-		candidate := &sess{
-			routeID: newRoute, deviceID: parent.deviceID, state: "upgrade_ready", transport: "p2p", link: direct,
-			upgradeFrom: oldRoute, attemptID: attempt,
-			c2s: &aead.Direction{Key: make([]byte, 32), Dir: aead.DirClient},
-			s2c: &aead.Direction{Key: make([]byte, 32), Dir: aead.DirServer},
-		}
-		e.mu.Lock()
-		e.sessions[oldRoute] = parent
-		e.sessions[newRoute] = candidate
-		e.byDevice[parent.deviceID] = oldRoute
-		e.mu.Unlock()
-		ctx, err := e.mediaLiveContext(parent)
-		if err != nil {
-			t.Fatal(err)
-		}
-		params, _ := json.Marshal(transportCommitParams{AttemptID: attempt, RouteID: hex.EncodeToString(newRoute[:])})
-		e.rpcTransportCommit(parent, "req_commit", params)
-		if parent.routeID != newRoute || parent.transport != "p2p" {
-			t.Fatal("control: commit did not upgrade")
-		}
-		// The same owner's media survived the route migration.
-		if ctx.Err() != nil || !e.media.bandwidth.sessionLive(parent) {
-			t.Fatal("migration canceled the continuing session's media")
-		}
-		e.closeSession(newRoute, "", false)
-		if ctx.Err() == nil {
-			t.Error("P2P session close left its media context live")
 		}
 		assertMediaRetirementDrained(t, e)
 	})

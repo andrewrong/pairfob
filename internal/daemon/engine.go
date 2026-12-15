@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
@@ -25,12 +24,6 @@ import (
 	runtimeapi "pairfob/internal/runtime"
 	"pairfob/internal/state"
 )
-
-// DirectAcceptor is the frame-level seam implemented by the WebRTC adapter in
-// cmd/pairfob. Tests use an in-memory adapter; session crypto stays in daemon.
-type DirectAcceptor interface {
-	Accept(context.Context, string, func(mux.Conn, envelope.Frame), func(mux.Conn)) (string, mux.Conn, error)
-}
 
 type Device struct {
 	ID                string
@@ -162,7 +155,6 @@ type Engine struct {
 	Audit    *audit.Logger
 	Identity state.Identity
 	RelayURL string
-	Direct   DirectAcceptor
 	Journal  *journal.Reader
 
 	pairOpenMu    sync.Mutex

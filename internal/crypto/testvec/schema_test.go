@@ -81,7 +81,6 @@ func TestRPCSchemaListsExactSurface(t *testing.T) {
 		"WorkspaceOpen", "WorkspaceList", "WorkspaceRead", "WorkspaceMediaOpen", "WorkspaceMediaRead", "WorkspaceMediaClose", "WorkspaceUploadBegin", "WorkspaceUploadWrite", "WorkspaceUploadStatus", "WorkspaceUploadCommit", "WorkspaceUploadCancel", "WorkspaceUploadBeginV2", "WorkspaceUploadWriteV2", "WorkspaceUploadStatusV2", "WorkspaceUploadCommitV2", "WorkspaceUploadCancelV2", "WorkspaceRename", "WorkspaceDelete", "GitStatus", "GitDiff", "GitBranches",
 		"CreateWorktree", "OpenWorktree", "ResizePane", "SwapPane", "ZoomPane",
 		"TerminalOpen", "TerminalInput", "TerminalResize", "TerminalScroll", "TerminalClose",
-		"TransportOffer", "TransportCommit", "TransportRestart",
 		"TranscribeAudio",
 	}
 	if got := schema.Defs["request"].Properties["op"].Enum; !slices.Equal(got, wantOps) {
@@ -224,27 +223,6 @@ func TestRPCSchemaListsExactSurface(t *testing.T) {
 	if !slices.Equal(detailRequired, []string{"detail_ref", "pane_id"}) || detailParams.AdditionalProperties == nil || *detailParams.AdditionalProperties {
 		t.Errorf("AgentTraceDetail params required=%q additionalProperties=%v", detailRequired, detailParams.AdditionalProperties)
 	}
-	for op, fields := range map[string][]string{
-		"TransportOffer":   {"attempt_id", "sdp"},
-		"TransportCommit":  {"attempt_id", "route_id"},
-		"TransportRestart": {"attempt_id", "sdp"},
-	} {
-		params := paramsByOp[op]
-		wantFields := slices.Clone(fields)
-		sort.Strings(wantFields)
-		if got := sortedPropertyNames(params.Properties); !slices.Equal(got, wantFields) {
-			t.Errorf("%s params fields = %q, want %q", op, got, wantFields)
-		}
-		gotRequired := slices.Clone(params.Required)
-		sort.Strings(gotRequired)
-		if !slices.Equal(gotRequired, wantFields) {
-			t.Errorf("%s required params = %q, want %q", op, gotRequired, wantFields)
-		}
-		if params.AdditionalProperties == nil || *params.AdditionalProperties {
-			t.Errorf("%s params must reject additional properties", op)
-		}
-	}
-
 	requireExactObjectFields(t, paramsByOp, "AgentInspect", []string{"pane_id", "session"}, []string{"pane_id"})
 	requireExactObjectFields(t, schema.Defs, "agentInspectResult", []string{"status", "manifest_source", "manifest_version", "matched_rule", "fallback_reason", "skipped_reason", "warning", "screen_detection_skipped", "rules"}, []string{"status", "screen_detection_skipped", "rules"})
 	requireExactObjectFields(t, paramsByOp, "TranscribeAudio", []string{"client_timing", "upload_id"}, []string{"upload_id"})
@@ -351,12 +329,6 @@ func TestRPCSchemaListsExactSurface(t *testing.T) {
 	})
 	requireExactObject(t, schema.Defs, "terminalCloseResult", []string{
 		"operation_id", "terminal_id", "closed",
-	})
-	requireExactObject(t, schema.Defs, "transportOfferResult", []string{
-		"attempt_id", "route_id", "sdp",
-	})
-	requireExactObject(t, schema.Defs, "transportCommitResult", []string{
-		"attempt_id", "route_id", "transport",
 	})
 
 	aliases := map[string]string{
