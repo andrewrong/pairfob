@@ -127,7 +127,7 @@ func (c *Client) dispatchMux(f envelope.Frame) {
 		return
 	}
 	if peek.ID == "" && (peek.Op == "TerminalFrame" || peek.Op == "TerminalClosed") {
-		c.Events = append(c.Events, append(json.RawMessage(nil), pt...))
+		c.addEvent(pt)
 		return
 	}
 	var resp struct {
