@@ -1,14 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { ComputerSessions, SupersededActivationError } from "./session-pool.ts";
-import type { LiveSession, P2PAttemptObservation, PairResult, SessionEvent } from "../../lib/protocol/client.ts";
-
-type AttemptObserver = (observation: P2PAttemptObservation) => void;
+import type { LiveSession, PairResult, SessionEvent } from "../../lib/protocol/client.ts";
 
 type FakeSession = LiveSession & {
   closed: number;
   network: boolean[];
   reconnects: number;
-  transports: string[];
   emit: (event: SessionEvent) => void;
 };
 
@@ -31,11 +28,9 @@ function fakeSession(): FakeSession {
     closed: 0,
     network: [],
     reconnects: 0,
-    transports: [],
     close: () => { session.closed += 1; },
     setNetworkAvailable: (available: boolean) => { session.network.push(available); },
     reconnectNow: () => { session.reconnects += 1; },
-    switchTransport: async (mode: string) => { session.transports.push(mode); },
     onEvent: (listener: (event: SessionEvent) => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -112,7 +107,7 @@ describe("page-local computer sessions", () => {
     expect(pool.get("d")).toBe(sessions.get("d"));
   });
 
-  test("broadcasts reachability and reconnect while transport changes skip the active session", async () => {
+  test("broadcasts reachability and reconnect to every session", async () => {
     const pool = new ComputerSessions();
     const a = fakeSession();
     const b = fakeSession();
@@ -124,55 +119,12 @@ describe("page-local computer sessions", () => {
 
     pool.setNetworkAvailable(false);
     pool.reconnectNow();
-    pool.syncTransportMode("relay", b);
     await Promise.resolve();
 
     expect(a.network).toEqual([false]);
     expect(b.network).toEqual([false]);
     expect(a.reconnects).toBe(1);
     expect(b.reconnects).toBe(1);
-    expect(a.transports).toEqual(["relay"]);
-    expect(b.transports).toEqual([]);
-  });
-
-  test("keeps finished P2P diagnostics with the computer that produced them", async () => {
-    const pool = new ComputerSessions();
-    const attempts = new Map<string, AttemptObserver>();
-    const connect = async (credential: PairResult, observe: AttemptObserver) => {
-      attempts.set(credential.daemonId, observe);
-      return fakeSession();
-    };
-
-    const a = await pool.activate(pair("a"), connect);
-    pool.bind("a", a.session, () => undefined);
-    const b = await pool.activate(pair("b"), connect);
-    pool.bind("b", b.session, () => undefined);
-    attempts.get("a")?.({ result: "failed", extra: "ice_timeout" });
-    attempts.get("b")?.({ result: "connected", extra: "complete" });
-
-    expect((await pool.activate(pair("a"), connect)).lastP2PAttempt).toEqual({
-      result: "failed",
-      extra: "ice_timeout",
-    });
-    expect((await pool.activate(pair("b"), connect)).lastP2PAttempt).toEqual({
-      result: "connected",
-      extra: "complete",
-    });
-  });
-
-  test("ignores late P2P diagnostics from a replaced credential", async () => {
-    const pool = new ComputerSessions();
-    const attempts: AttemptObserver[] = [];
-    const connect = async (_credential: PairResult, observe: AttemptObserver) => {
-      attempts.push(observe);
-      return fakeSession();
-    };
-    await pool.activate(pair("a", "phone_old"), connect);
-    const replacement = await pool.activate(pair("a", "phone_new"), connect);
-    attempts[0]({ result: "failed", extra: "ice_timeout" });
-
-    expect((await pool.activate(pair("a", "phone_new"), connect)).session).toBe(replacement.session);
-    expect((await pool.activate(pair("a", "phone_new"), connect)).lastP2PAttempt).toBeNull();
   });
 
   test("overlapping same-daemon activations never queue, and the latest owns the slot", async () => {
@@ -231,23 +183,5 @@ describe("page-local computer sessions", () => {
     expect(pool.get("a")).toBe(aSession);
     expect(pool.get("b")).toBe(bSession);
     expect((await pool.activate(pair("a"), connect)).reused).toBe(true);
-  });
-
-  test("the connector channel caches pre-bind attempts and routes post-bind attempts to the listener", async () => {
-    const pool = new ComputerSessions();
-    let observe!: AttemptObserver;
-    const connect = async (_credential: PairResult, attemptObserver: AttemptObserver) => {
-      observe = attemptObserver;
-      observe({ result: "success", extra: "initial" });
-      return fakeSession();
-    };
-    const activated = await pool.activate(pair("a"), connect);
-    const listened: Array<{ result: string; extra: unknown }> = [];
-    pool.bind("a", activated.session, () => undefined, (_daemonId, _session, attempt) => listened.push(attempt));
-    observe({ result: "timeout", extra: "later" });
-    expect(activated.lastP2PAttempt).toEqual({ result: "success", extra: "initial" });
-    expect(listened).toEqual([{ result: "timeout", extra: "later" }]);
-    const reused = await pool.activate(pair("a"), connect);
-    expect(reused.lastP2PAttempt).toEqual({ result: "timeout", extra: "later" });
   });
 });

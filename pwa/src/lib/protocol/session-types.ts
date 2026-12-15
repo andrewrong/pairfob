@@ -50,7 +50,6 @@ export interface SessionEvent {
   paneId?: string;
   terminalId?: string;
   terminalFrame?: TerminalFramePart;
-  transport?: "relay" | "p2p";
 }
 
 export interface DeviceSummary {
@@ -140,7 +139,6 @@ export type LiveSession = {
   isConnected: () => boolean;
   /** Existing transport is being verified or undergoing its first recovery attempt. */
   isChecking?: () => boolean;
-  switchTransport: (target: "auto" | "p2p" | "relay") => Promise<void>;
   /** `path` is a real network change; `probe` is foreground/visibility only. */
   reconnectNow: (reason?: ReconnectReason) => void;
   setNetworkAvailable: (available: boolean) => void;

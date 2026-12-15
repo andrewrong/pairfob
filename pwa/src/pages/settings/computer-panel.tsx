@@ -1,27 +1,27 @@
 import { Monitor, Smartphone } from "lucide-react";
 import type { ReactNode } from "react";
 import type { HerdStatus } from "../../features/connection/herd-status";
-import { settingsNetworkP2PFail, settingsNetworkPath, type SettingsNetworkInput } from "../../features/settings/model";
+import { settingsNetworkPath, type SettingsNetworkInput } from "../../features/settings/model";
 import { t } from "../../lib/i18n";
 import { Button, Chevron } from "../../shared/ui/primitives";
 
 /**
  * The computer panel shared by the overview and the computer page: the
  * computer's name over a live link from this phone to it. The line itself is
- * the status — solid for a direct P2P path, dashed through the relay, broken
+ * the status — solid while connected, broken
  * while offline, quiet while the first read is pending — and the path with its
  * round trip sits on the line. Both pages place the panel at the same height,
  * so opening the computer page keeps it still while the page content moves.
  */
 
-export type LinkWire = "p2p" | "relay" | "off" | "wait";
+export type LinkWire = "live" | "off" | "wait";
 export type LinkState = { wire: LinkWire; chip: string; note: string | null; noteTone: "warn" | "muted" };
 
 /**
  * Project the published session state onto the link. The wire follows the
  * transport (is this phone talking to the computer, and how); what the
- * computer's runtime reports — Herdr unverified, still reading — and a failed
- * P2P attempt read as a note under it.
+ * computer's runtime reports — Herdr unverified, still reading — reads as a
+ * note under it.
  */
 export function linkState(status: HerdStatus, network: SettingsNetworkInput, connected: boolean): LinkState {
   if (!connected) {
@@ -29,13 +29,11 @@ export function linkState(status: HerdStatus, network: SettingsNetworkInput, con
       ? { wire: "wait", chip: status.text, note: null, noteTone: "muted" }
       : { wire: "off", chip: t("set.linkOff"), note: status.text, noteTone: "warn" };
   }
-  const fail = settingsNetworkP2PFail(network);
-  const runtime = status.tone === "live" ? null : status.text;
   return {
-    wire: !network.p2pEnabled || network.sessionTransport === "p2p" ? "p2p" : "relay",
+    wire: "live",
     chip: settingsNetworkPath(network),
-    note: fail || runtime,
-    noteTone: fail || status.tone === "warn" || status.tone === "off" ? "warn" : "muted",
+    note: status.tone === "live" ? null : status.text,
+    noteTone: status.tone === "warn" || status.tone === "off" ? "warn" : "muted",
   };
 }
 

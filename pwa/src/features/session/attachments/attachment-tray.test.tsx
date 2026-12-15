@@ -8,7 +8,7 @@ import { setScreen } from "../../../app/navigation-store";
 import { setLang } from "../../../lib/i18n";
 import { NO_OPERATION_CAPABILITIES } from "../../../lib/operations";
 import type { LiveSession, PairResult } from "../../../lib/protocol/client";
-import { applyOriginConfig, setNetworkMode, setPhase, setSessionTransport, setTransportSwitching } from "../../connection/connection-store";
+import { applyOriginConfig, noteRelayRtt, setPhase } from "../../connection/connection-store";
 import { applyCapabilities, clearCapabilities } from "../../operations/capabilities-store";
 import { attachLiveSession, setCredential } from "../../computers/catalog-store";
 import { selectPane } from "../session-store";
@@ -19,7 +19,6 @@ import { adoptIncoming, attachmentScopeKey, patchItem, queueSnapshot, resetAttac
 import { resetAttachmentRecovery, setAttachmentJournalBackend } from "./attachments-recovery";
 import { setThumbnailPreparer } from "./attachments-thumbnails";
 import { setImagePreparer } from "./attachments-image";
-import { resetAttachmentConnectAttempt } from "./attachments-connection";
 import { resetTrayActions, UNDO_REMOVE_MS } from "./attachments-tray-actions";
 import {
   acceptPastedFiles,
@@ -42,8 +41,7 @@ let session: LiveSession;
 let port: AttachmentTransferPort;
 let uploads: string[];
 let cancels: number;
-let switches: number;
-let switchAction: () => Promise<void>;
+let sessionUp = true;
 let hold: Promise<void> | null;
 
 async function pump(): Promise<void> {
@@ -56,10 +54,10 @@ async function settle(): Promise<void> {
 
 /** A failed row, adopted and failed in one step so the tray's auto-start never sees it queued. */
 function failedRow(name: string): void {
-  setSessionTransport("relay");
+  sessionUp = false;
   const [id] = adoptIncoming(key, scope, [file(name)]);
   patchItem(key, id, { status: "error", errorText: "x" });
-  setSessionTransport("p2p");
+  sessionUp = true;
 }
 
 function tray(): HTMLElement | null {
@@ -80,16 +78,13 @@ beforeEach(async () => {
   resetAttachmentRecovery();
   resetAttachmentQueues();
   resetTrayActions();
-  resetAttachmentConnectAttempt();
   setAttachmentJournalBackend({ put: async () => {}, remove: async () => {}, list: async () => [], clearDaemon: async () => {} });
   setPhase("live"); setScreen("pane"); selectPane("p1");
-  setSessionTransport("p2p"); setTransportSwitching(false);
-  applyOriginConfig({ protocol: 2, p2p: true }); setNetworkMode("auto");
+
+  applyOriginConfig({ protocol: 2 });
   setCredential({ daemonId: scope.daemonId } as PairResult);
-  switches = 0; uploads = []; cancels = 0; hold = null;
-  switchAction = async () => { setSessionTransport("p2p"); };
-  session = { isConnected: () => true, isChecking: () => false,
-    switchTransport: async () => { switches++; await switchAction(); } } as unknown as LiveSession;
+  sessionUp = true; uploads = []; cancels = 0; hold = null;
+  session = { isConnected: () => sessionUp, isChecking: () => false } as unknown as LiveSession;
   attachLiveSession(session);
   applyCapabilities({ ...NO_OPERATION_CAPABILITIES, upload_file: true }, []);
   resetComposeDrafts();
@@ -136,7 +131,7 @@ describe("attachment tray", () => {
   test("renders nothing without attachments; compact shrinks the thumbnails", async () => {
     renderReact(<AttachmentTray />);
     expect(tray()).toBeNull();
-    setSessionTransport("relay");
+
     await act(async () => { adoptIncoming(key, scope, [file("a.txt")]); });
     expect(tray()).not.toBeNull();
     expect(tray()!.classList.contains("is-compact")).toBe(false);
@@ -165,30 +160,17 @@ describe("attachment tray", () => {
     expect(acceptPastedFiles([])).toBe(false);
   });
 
-  test("on Relay rows wait, the tray leads with Connect, and connecting starts them", async () => {
-    setSessionTransport("relay");
+  test("without a session rows wait, the tray says so, and the session coming up starts them", async () => {
+    sessionUp = false;
     renderReact(<AttachmentTray />);
     await act(async () => { adoptIncoming(key, scope, [file("a.txt")]); });
     expect(chip("a.txt").classList.contains("is-waiting")).toBe(true);
-    expect(sendAttachmentsState()).toMatchObject({ blocked: 1, waitingP2P: true, readyPaths: [] });
-    const connect = buttonByText("Connect")!;
-    expect(tray()!.textContent).toContain("Uploads need a direct connection");
-    act(() => { connect.click(); connect.click(); });
+    expect(sendAttachmentsState()).toMatchObject({ blocked: 1, waitingSession: true, readyPaths: [] });
+    expect(tray()!.textContent).toContain("Waiting for the computer connection");
+    act(() => { sessionUp = true; noteRelayRtt(5); });
     await settle();
-    expect(switches).toBe(1);
     expect(uploads).toEqual(["a.txt"]);
     expect(sendAttachmentsState().readyPaths).toEqual([pathOf("a.txt")]);
-  });
-
-  test("a failed connection keeps the file and says so", async () => {
-    setSessionTransport("relay");
-    switchAction = async () => { throw Error("no"); };
-    renderReact(<AttachmentTray />);
-    await act(async () => { adoptIncoming(key, scope, [file("a.txt")]); });
-    await act(async () => { buttonByText("Connect")!.click(); await pump(); });
-    expect(tray()!.textContent).toContain("Direct connection failed");
-    expect(queueSnapshot(key)!.items).toHaveLength(1);
-    expect(uploads).toEqual([]);
   });
 
   test("× removes at once, cancels the running upload, and undo brings it back", async () => {

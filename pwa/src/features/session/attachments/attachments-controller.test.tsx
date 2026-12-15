@@ -8,7 +8,7 @@ import { setLang } from "../../../lib/i18n";
 import { NO_OPERATION_CAPABILITIES } from "../../../lib/operations";
 import { ProtocolError } from "../../../lib/protocol/errors";
 import type { LiveSession, PairResult } from "../../../lib/protocol/client";
-import { setPhase, setSessionTransport } from "../../connection/connection-store";
+import { setPhase } from "../../connection/connection-store";
 import { applyCapabilities } from "../../operations/capabilities-store";
 import { attachLiveSession, currentDaemonId, setCredential } from "../../computers/catalog-store";
 import { selectPane, setFullTerminal } from "../session-store";
@@ -197,7 +197,7 @@ const session = {
 beforeEach(async () => {
   await resetBoardTestDOM();
   setLang("en");
-  setPhase("live"); setSessionTransport("p2p");
+  setPhase("live");
   setScreen("pane");
   selectPane("p1");
   setFullTerminal(false);
@@ -379,7 +379,7 @@ describe("generation, scheduler and cancel semantics", () => {
     expect(queueSnapshot(KEY)?.items[0].status).toBe("error");
 
     attachLiveSession(session);
-    setPhase("live"); setSessionTransport("p2p");
+    setPhase("live");
     port.setBehavior("commit");
     await act(async () => checkUpload(SCOPE, id));
     await settle();

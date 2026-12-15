@@ -46,8 +46,7 @@ import {
 import { endpointOrigin } from "./frame-socket.ts";
 import type { PairResult } from "./pair-ws.ts";
 import { reconnectDelay } from "./reconnect-policy.ts";
-import { parseNetworkMode, type NetworkMode } from "../network-mode.ts";
-import { DirectSessionDriver, type P2PAttemptObservation } from "./session-direct.ts";
+import { SessionProbe } from "./session-probe.ts";
 import { connectSession } from "./session-connect.ts";
 import { RelayWarmup } from "./relay-warmup.ts";
 import { isRecord } from "./session-message.ts";
@@ -73,7 +72,6 @@ import {
   parseWorkspaceMediaClose,
   parseWorkspaceMediaOpen,
 } from "./workspace-media.ts";
-import { TransportSwitchBarrier, type TransportSwitchLease } from "./transport-switch.ts";
 import {
   isUploadMutation,
   UploadReadinessGate,
@@ -102,13 +100,6 @@ export {
 const TERMINAL_CODES = new Set(["revoked", "unpaired", "too_many_devices", "bad_proof", "bad_signature"]);
 const UNCERTAIN_MUTATION_TRANSPORT_CODES = new Set(["timeout", "disconnected", "heartbeat_timeout", "daemon_replaced"]);
 
-export type { FinishedP2PAttemptObservation, P2PAttemptObservation } from "./session-direct.ts";
-
-export type SessionOptions = {
-  p2p?: boolean;
-  networkMode?: NetworkMode;
-  onP2PAttempt?: (observation: P2PAttemptObservation) => void;
-};
 
 /** Run one mutation transport attempt and preserve whether its encrypted frame was sent. */
 export async function trackMutationDelivery<T>(runOnce: (markSent: () => void) => Promise<T>): Promise<T> {
@@ -136,28 +127,20 @@ class ReconnectingSession implements LiveSession {
   private reconnectRequested = false;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private connectAbort: AbortController | null = null;
-  private networkMode: NetworkMode = "auto";
   private networkAvailable = true;
   private attempt = 0;
   private lastRttMs: number | null = null;
-  private lastTransport: "relay" | "p2p" = "relay";
-  private readonly transportSwitch = new TransportSwitchBarrier();
-  private deferredDisconnect: ProtocolError | null = null;
-  private readonly direct: DirectSessionDriver;
+  private readonly probe: SessionProbe;
   private readonly relayWarmup: RelayWarmup;
   private unwatchVisibility: () => void = () => undefined;
   private readonly agentTraceRPC = new AgentTraceRPC((op, params) => this.readRPC(op, params));
   // upload_file_v2 is learned ONLY from a successful GetConfig and cleared on
-  // every transport-epoch loss (disconnect, transport switch, close). Method
+  // every transport-epoch loss (disconnect, close). Method
   // presence never implies the capability. configRequest is a monotonic token,
   // bumped at every GetConfig start and every epoch loss, so a stale reply can
   // never install a capability over a newer request or newer transport epoch.
   private uploadV2 = false;
   private configRequest = 0;
-  // Bumped synchronously at every switch begin, so an upload paused in a probe
-  // wait is invalidated even by a switch that fails and returns the same
-  // transport object (it is never sent on a switch in progress).
-  private switchGeneration = 0;
   private readonly uploadReadiness = new UploadReadinessGate(
     UPLOAD_READINESS_MAX_CONCURRENT_WAITS,
     UPLOAD_READINESS_WAIT_MS,
@@ -166,43 +149,17 @@ class ReconnectingSession implements LiveSession {
   private constructor(
     private readonly relayWS: string,
     private readonly pair: PairResult,
-    private readonly options: SessionOptions,
   ) {
-    this.networkMode = parseNetworkMode(options.networkMode);
     this.relayWarmup = new RelayWarmup(relayWS, () => this.recovery.current);
     const session = this;
-    this.direct = new DirectSessionDriver({
-      pair: this.pair,
+    this.probe = new SessionProbe({
       prepareRelay: () => this.relayWarmup.start(),
       cancelPreparedRelay: () => this.relayWarmup.cancel(),
-      relayWS: this.relayWS,
-      options: this.options,
-      get stopped() { return session.stopped; },
-      get networkAvailable() { return session.networkAvailable; },
-      get networkMode() { return session.networkMode; },
       getTransport: () => session.transport,
-      setTransport: (transport) => {
-        transport.recoveryDiagnostic = session.recovery.context();
-        session.transport = transport;
-        session.uploadV2 = false;
-        session.configRequest++;
-      },
-      beginSwitch: () => session.beginSwitch(),
-      ownsSwitch: (lease) => session.transportSwitch.owns(lease),
-      endSwitch: (lease) => session.endSwitch(lease),
       emit: (event) => session.emit(event),
-      observe: (observation) => session.observeDirectAttempt(observation),
-      onDisconnect: (source, error) => session.onDisconnect(source, error),
-      finishDisconnect: (error) => session.finishDisconnect(error),
-      takeDeferredDisconnect: () => {
-        const deferred = session.deferredDisconnect;
-        session.deferredDisconnect = null;
-        return deferred;
-      },
-      peekDeferredDisconnect: () => session.deferredDisconnect,
     });
     this.unwatchVisibility = watchPageVisibility((hidden) => {
-      this.direct.setPageHidden(hidden);
+      this.probe.setPageHidden(hidden);
       if (hidden) { this.relayWarmup.cancel(); this.recovery.cancel(); }
       if (hidden && this.transport) {
         // Hidden pages never run the probe: reject paused uploads visibly
@@ -218,8 +175,8 @@ class ReconnectingSession implements LiveSession {
     });
   }
 
-  static async create(relayWS: string, pair: PairResult, options: SessionOptions): Promise<ReconnectingSession> {
-    const session = new ReconnectingSession(relayWS, pair, options);
+  static async create(relayWS: string, pair: PairResult): Promise<ReconnectingSession> {
+    const session = new ReconnectingSession(relayWS, pair);
     try {
       await session.connect();
       return session;
@@ -231,17 +188,12 @@ class ReconnectingSession implements LiveSession {
 
   isConnected = (): boolean => this.transport !== null && !this.checking;
   isChecking = (): boolean => this.checking && !this.stopped;
-  switchTransport = async (target: NetworkMode): Promise<void> => {
-    this.networkMode = target;
-    await this.direct.switchTransport(target);
-  };
   reconnectNow = (reason: ReconnectReason = "probe"): void => {
     if (this.stopped || !this.networkAvailable) return;
     if (!pageHidden()) this.recovery.start();
     if (this.transport) this.transport.recoveryDiagnostic = this.recovery.context();
-    this.direct.resetBackoff();
     if (this.transport) {
-      this.direct.probe(this.transport, reason);
+      this.probe.probe(this.transport, reason);
       return;
     }
     if (this.reconnecting || this.connectAbort) {
@@ -262,7 +214,7 @@ class ReconnectingSession implements LiveSession {
     if (this.reconnectTimer !== null) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     this.uploadReadiness.failAll(new ProtocolError("disconnected", "手机网络已断开，本次上传操作未发送；网络恢复后可继续"));
-    this.direct.dispose();
+    this.probe.dispose();
     this.relayWarmup.cancel();
     this.connectAbort?.abort();
     const transport = this.transport;
@@ -271,7 +223,7 @@ class ReconnectingSession implements LiveSession {
   };
   onEvent = (listener: (event: SessionEvent) => void): (() => void) => {
     this.listeners.add(listener);
-    if (this.lastRttMs !== null) listener({ type: "latency", rttMs: this.lastRttMs, transport: this.lastTransport });
+    if (this.lastRttMs !== null) listener({ type: "latency", rttMs: this.lastRttMs });
     return () => this.listeners.delete(listener);
   };
   ping = (t: number) => this.readRPC("Ping", { t_ms: t });
@@ -362,14 +314,9 @@ class ReconnectingSession implements LiveSession {
       undefined,
       (result) => {
         // Close on the SAME epoch that performed the Open — never re-capture the
-        // current transport (a P2P commit may have moved this session to a new
-        // direct transport; closing on it would send WorkspaceMediaClose to the
-        // wrong epoch). If the Open epoch is already retired this Close fails on
-        // send; the orphaned remote handle is then reclaimed authoritatively by
-        // the daemon's own media handle lease (idle/absolute timer) or that
-        // session's teardown — never by any client assumption. A session can
-        // survive a P2P switch, so this does not rely on the old epoch being torn
-        // down on send.
+        // current transport. If the Open epoch is already retired this Close fails
+        // on send; the orphaned remote handle is then reclaimed by the daemon's
+        // own media handle lease (idle/absolute timer) or that session's teardown.
         if (!isRecord(result) || typeof result.handle !== "string") return;
         if (!/^media_[0-9a-f]{32}$/u.test(result.handle)) return;
         const handle = result.handle;
@@ -465,7 +412,7 @@ class ReconnectingSession implements LiveSession {
     this.relayWarmup.cancel();
     this.connectAbort?.abort();
     this.connectAbort = null;
-    this.direct.dispose();
+    this.probe.dispose();
     if (this.reconnectTimer !== null) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     this.transport?.close();
@@ -489,15 +436,15 @@ class ReconnectingSession implements LiveSession {
     // live epoch. The transport and switch generation are snapshotted BEFORE
     // any wait; the call rides this one epoch or is rejected visibly — never
     // migrated, never replayed, and no new upload is started automatically.
-    const captured = { transport: this.transport, generation: this.switchGeneration };
+    const captured = { transport: this.transport };
     const check = (): boolean | Error => {
-      const verdict = this.uploadReadinessVerdict(captured, !op.startsWith("WorkspaceUploadCancel"));
+      const verdict = this.uploadReadinessVerdict(captured);
       if (verdict === null) return false;
       return verdict.ok ? true : verdict.error;
     };
     await this.uploadReadiness.wait(check);
     // Final synchronous identity/readiness gate on the original epoch.
-    const verdict = this.uploadReadinessVerdict(captured, !op.startsWith("WorkspaceUploadCancel"));
+    const verdict = this.uploadReadinessVerdict(captured);
     if (verdict === null || !verdict.ok) {
       throw verdict?.error ?? new ProtocolError("reconnecting", "连接正在恢复，本次上传操作未发送");
     }
@@ -512,7 +459,7 @@ class ReconnectingSession implements LiveSession {
    * null: still checking the same epoch (keep waiting); Error: the unsent
    * mutation must be rejected; ok: the exact same transport is live again.
    */
-  private uploadReadinessVerdict(captured: { transport: SessionTransport | null; generation: number }, requireDirect: boolean):
+  private uploadReadinessVerdict(captured: { transport: SessionTransport | null }):
     { ok: true; transport: SessionTransport } | { ok: false; error: ProtocolError } | null {
     if (this.stopped) {
       return { ok: false, error: new ProtocolError("disconnected", "会话已关闭，本次上传操作未发送") };
@@ -523,20 +470,8 @@ class ReconnectingSession implements LiveSession {
     if (pageHidden()) {
       return { ok: false, error: new ProtocolError("disconnected", "页面已隐藏，连接暂停，本次上传操作未发送；返回页面后可继续") };
     }
-    // Any begin of a switch invalidates the wait, including a failed switch
-    // that ends with the identical transport object; an active barrier is the
-    // same case one tick earlier.
-    if (this.switchGeneration !== captured.generation || this.transportSwitch.wait()) {
-      return { ok: false, error: new ProtocolError("disconnected", "连接正在切换，本次上传操作未发送；请刷新确认后继续") };
-    }
     if (captured.transport === null || this.transport !== captured.transport) {
       return { ok: false, error: new ProtocolError("disconnected", "连接已恢复到新的会话，本次上传操作未发送；请刷新确认后继续") };
-    }
-    // Status and cancellation remain available for reconciliation/cleanup.
-    // A session created with p2p keeps Begin, file bytes and commit off the
-    // relay; a p2p-off session (the Tailnet gateway) has no direct transport.
-    if (requireDirect && this.options.p2p === true && captured.transport.kind !== "p2p") {
-      return { ok: false, error: new ProtocolError("disconnected", "文件上传仅支持 P2P 直连；请在设置中切换到 P2P，连接成功后手动重试或续传") };
     }
     if (this.checking) return null;
     return { ok: true, transport: captured.transport };
@@ -552,7 +487,6 @@ class ReconnectingSession implements LiveSession {
   }
 
   private async captureTransport(): Promise<SessionTransport | null> {
-    while (this.transportSwitch.wait()) await this.transportSwitch.wait();
     return this.transport;
   }
 
@@ -589,7 +523,6 @@ class ReconnectingSession implements LiveSession {
     }
     if (event.type === "latency" && typeof event.rttMs === "number") {
       this.lastRttMs = event.rttMs;
-      this.lastTransport = event.transport ?? this.lastTransport;
     }
     for (const listener of this.listeners) listener(event);
     // Paused uploads re-evaluate on connection-state events. Data events
@@ -602,14 +535,6 @@ class ReconnectingSession implements LiveSession {
       || event.type === "terminal"
     ) {
       this.uploadReadiness.pulse();
-    }
-  }
-
-  private observeDirectAttempt(observation: P2PAttemptObservation): void {
-    try {
-      this.options.onP2PAttempt?.(observation);
-    } catch {
-      // Diagnostics must never affect the transport state machine.
     }
   }
 
@@ -633,16 +558,10 @@ class ReconnectingSession implements LiveSession {
     transport.onDisconnect((error) => this.onDisconnect(transport, error));
     if (this.transport !== transport) return;
     this.emit({ type: "connected" });
-    this.direct.onRelayReady(transport);
   }
 
   private onDisconnect(source: SessionTransport, error: ProtocolError): void {
     if (this.stopped || this.transport !== source) return;
-    if (this.transportSwitch.wait()) {
-      this.deferredDisconnect = error;
-      return;
-    }
-    if (source.kind === "relay") this.direct.dispose();
     this.finishDisconnect(error);
   }
 
@@ -650,7 +569,7 @@ class ReconnectingSession implements LiveSession {
     this.transport = null;
     this.uploadV2 = false;
     this.configRequest++;
-    this.direct.dispose();
+    this.probe.dispose();
     if (TERMINAL_CODES.has(error.code) || error.code === "kicked") {
       this.stopped = true;
       this.relayWarmup.cancel();
@@ -663,23 +582,6 @@ class ReconnectingSession implements LiveSession {
     // A healthy session gets one immediate recovery attempt. Only failed
     // reconnects enter the jittered exponential backoff below.
     this.scheduleReconnect(true);
-  }
-
-  private beginSwitch(): TransportSwitchLease {
-    const lease = this.transportSwitch.begin();
-    this.switchGeneration += 1;
-    // A switch can replace or (on failure) keep the transport; either way an
-    // unsent upload must not ride it. The checkpoint stays with the caller for
-    // an explicit resume; nothing is auto-restarted.
-    this.uploadReadiness.failAll(new ProtocolError("disconnected", "连接正在切换，本次上传操作未发送；请刷新确认后继续"));
-    this.deferredDisconnect = null;
-    this.uploadV2 = false;
-    this.configRequest++;
-    return lease;
-  }
-
-  private endSwitch(lease: TransportSwitchLease): boolean {
-    return this.transportSwitch.end(lease);
   }
 
   private scheduleReconnect(immediate = false): void {
@@ -714,11 +616,11 @@ class ReconnectingSession implements LiveSession {
   }
 }
 
-export async function sessionOverWS(relayWS: string, pair: PairResult, options: SessionOptions = {}): Promise<LiveSession> {
+export async function sessionOverWS(relayWS: string, pair: PairResult): Promise<LiveSession> {
   if (pair.psk.length !== 32 || pair.daemonPk.length !== 32 || !validDaemonId(pair.daemonId) || !validDeviceId(pair.deviceId)) throw new ProtocolError("invalid_credential", "本机凭证不完整或标识非法");
   if (pair.endpointOrigin !== endpointOrigin(relayWS)) throw new ProtocolError("bad_relay", "凭证不属于当前 relay");
   if (pair.fp !== fingerprint16(pair.daemonPk)) throw new ProtocolError("fp_mismatch", "已存 daemon 指纹不匹配");
-  return ReconnectingSession.create(relayWS, pair, options);
+  return ReconnectingSession.create(relayWS, pair);
 }
 
 export type { DeviceSummary, LiveSession, SessionEvent } from "./session-types.ts";

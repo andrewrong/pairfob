@@ -30,7 +30,7 @@ export class ProbeWire {
   held: Array<{ req: { id: string }; result: unknown; ok: boolean }> = [];
   ws: { readyState: number; send: (bytes: ArrayBuffer) => void; close: () => void };
 
-  constructor(readonly kind: "relay" | "p2p", serial: number) {
+  constructor(readonly kind: "relay", serial: number) {
     this.route = new Uint8Array(16).fill(serial);
     this.ckey = new Uint8Array(32).fill(serial + 10);
     this.skey = new Uint8Array(32).fill(serial + 20);

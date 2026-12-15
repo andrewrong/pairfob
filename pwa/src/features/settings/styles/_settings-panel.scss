@@ -1,6 +1,6 @@
 /* --- Computer panel ----------------------------------------------------------------------
    The computer's name over a live link from this phone. The wire is the status:
-   solid green for P2P, dashed accent through the relay, broken amber while
+   solid green while connected, broken amber while
    offline, a quiet line while the first read is pending. The panel sits at the
    same height on the overview and the computer page. */
 
@@ -86,7 +86,6 @@ button.cp-main:active { background: var(--surface-2); }
   background: var(--ok);
 }
 
-.cp-wire.is-relay::before { background: repeating-linear-gradient(90deg, var(--accent) 0 7px, transparent 7px 12px); }
 .cp-wire.is-off::before { background: linear-gradient(90deg, var(--warn) 0 36%, transparent 36% 64%, var(--warn) 64%); opacity: 0.7; }
 .cp-wire.is-wait::before { background: var(--line-strong); }
 
@@ -107,7 +106,6 @@ button.cp-main:active { background: var(--surface-2); }
 }
 
 button.cp-main:active .cp-chip { background: var(--surface-2); }
-.cp-wire.is-relay .cp-chip { color: var(--accent); }
 .cp-wire.is-off .cp-chip { color: var(--warn); }
 .cp-wire.is-wait .cp-chip { color: var(--muted); }
 

@@ -54,7 +54,7 @@ function visibility(hidden: boolean) {
   document.dispatchEvent(new realm.Event("visibilitychange"));
 }
 async function connect() {
-  live = await sessionOverWS("wss://pairfob.com/v2/ws", pair as never, { networkMode: "relay" });
+  live = await sessionOverWS("wss://pairfob.com/v2/ws", pair as never);
   return live;
 }
 beforeEach(() => {

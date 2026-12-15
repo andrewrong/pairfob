@@ -1,4 +1,3 @@
-export { selectNetworkMode } from "./network-preference";
 import { currentScreen, goToScreen } from "../../app/navigation-store";
 import { liveSession } from "../computers/catalog-store";
 import { openPaneId } from "../session/session-store";

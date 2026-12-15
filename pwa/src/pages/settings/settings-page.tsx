@@ -54,13 +54,7 @@ export function SettingsContent({ withBack }: { withBack: boolean }) {
     herdHost: runtime.herdHost,
     reading: runtime.identityPending,
   });
-  const network = {
-    sessionTransport: connection.sessionTransport,
-    relayRttMs: connection.relayRttMs,
-    p2pEnabled: connection.p2pEnabled,
-    networkMode: connection.networkMode,
-    lastP2PAttempt: connection.lastP2PAttempt,
-  };
+  const network = { relayRttMs: connection.relayRttMs };
   const computerName = runtime.herdHost || (computers.credential ? computerTitle(computers.credential) : t("settings.currentComputer"));
   const link = linkState(status, network, connected);
   const back = section === "overview" ? (withBack ? leaveSettings : null) : () => setSettingsSection("overview");
@@ -71,7 +65,7 @@ export function SettingsContent({ withBack }: { withBack: boolean }) {
         : <h1 className="settings-title">{title}</h1>}
       <AppNotice />
       {section === "connection" ? (
-        <ComputerSection name={computerName} link={link} connection={connection} runtime={runtime} connected={connected} />
+        <ComputerSection name={computerName} link={link} runtime={runtime} connected={connected} />
       ) : (
         <SettingsOverview input={{
           computerName,

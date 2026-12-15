@@ -1,9 +1,7 @@
 import { parsePairingFragment, type FragmentPairing } from "../../lib/pairing-input";
 import { clientWsURL, clientWsURLForOrigin, type OriginConfig } from "../../lib/origin-config";
-import { NETWORK_MODE_KEY, parseNetworkMode, persistNetworkMode, type NetworkMode } from "../../lib/network-mode";
 import { parseNotificationTarget, type NotificationTarget } from "../../lib/notification-target";
 import type { MuxProtocol } from "../../lib/protocol/mux";
-import type { FinishedP2PAttemptObservation } from "../../lib/protocol/client";
 import { batch, createDomain, detach, immutableCopy } from "../../shared/model/domain-store";
 import { composeTransaction } from "../../shared/model/compose-transaction";
 import type { DomainEnvironment } from "../../shared/model/domain-environment";
@@ -11,8 +9,7 @@ import { setPairCodeDraft } from "../pairing/form-store";
 
 /**
  * App/connection domain: where the application is in its lifecycle and which
- * network path it may use. Owns boot phase, reachability, origin protocol and
- * the transport preference/observation. It never owns pairing input, computers
+ * WebSocket path it uses. Owns boot phase, reachability and origin protocol. It never owns pairing input, computers
  * or session data.
  */
 export type Phase = "boot" | "connect" | "pairing" | "resuming" | "live" | "pick";
@@ -20,7 +17,6 @@ export type Phase = "boot" | "connect" | "pairing" | "resuming" | "live" | "pick
 export type ConnectionRecord = {
   phase: Phase;
   originProtocol: MuxProtocol;
-  p2pEnabled: boolean;
   /** Pairing intent captured from the URL fragment before boot decided a screen. */
   fragment: FragmentPairing | null;
   /** Notification deep link target; mutually exclusive with `fragment`. */
@@ -29,14 +25,6 @@ export type ConnectionRecord = {
   networkOnline: boolean;
   /** Latest phone-to-Pairfob WebSocket heartbeat round trip. */
   relayRttMs: number | null;
-  /** Active encrypted session path; P2P is attempted without blocking relay use. */
-  sessionTransport: "relay" | "p2p";
-  /** Settings preference for Auto / P2P / Relay. The live path is `sessionTransport`. */
-  networkMode: NetworkMode;
-  /** Last finished P2P attempt for the settings path card. Cancelled attempts are ignored. */
-  lastP2PAttempt: FinishedP2PAttemptObservation | null;
-  /** A user-requested transport change is negotiating or reconnecting. */
-  transportSwitching: boolean;
   /**
    * Why the last connection attempt failed (its protocol error code), or ""
    * once a session is live. The single-computer failure page reads it to tell
@@ -49,22 +37,16 @@ export type ConnectionRecord = {
 
 /**
  * Pure defaults: importing this module needs no `navigator` and no storage. The
- * browser boot lifecycle hydrates reachability and the stored transport
- * preference through `hydrateConnection` before the first mount.
+ * browser boot lifecycle hydrates reachability through `hydrateConnection` before the first mount.
  */
 export function initialConnection(): ConnectionRecord {
   return {
     phase: "boot",
     originProtocol: 2,
-    p2pEnabled: false,
     fragment: null,
     notificationTarget: null,
     networkOnline: true,
     relayRttMs: null,
-    sessionTransport: "relay",
-    networkMode: "auto",
-    lastP2PAttempt: null,
-    transportSwitching: false,
     connectFailure: "",
     retryingUnreachable: false,
   };
@@ -90,11 +72,10 @@ export function notificationGeneration(): number {
 }
 
 
-/** Adopt the browser facts boot resolved: reachability and the stored mode. */
+/** Adopt the browser facts boot resolved: reachability. */
 export function hydrateConnection(environment: DomainEnvironment): void {
   write((record) => {
     record.networkOnline = environment.online;
-    record.networkMode = parseNetworkMode(environment.read(NETWORK_MODE_KEY));
   });
 }
 
@@ -115,10 +96,9 @@ export function phase(): Phase {
 }
 
 /** Adopt the origin configuration resolved during boot. */
-export function applyOriginConfig(config: Pick<OriginConfig, "protocol" | "p2p">): void {
+export function applyOriginConfig(config: Pick<OriginConfig, "protocol">): void {
   write((record) => {
     record.originProtocol = config.protocol;
-    record.p2pEnabled = config.p2p;
   });
 }
 
@@ -155,16 +135,6 @@ export function setNetworkOnline(online: boolean): boolean {
 
 export function networkOnline(): boolean {
   return read().networkOnline;
-}
-
-/** Current transport preference, read at action time. */
-export function networkMode(): NetworkMode {
-  return read().networkMode;
-}
-
-/** Whether the origin offers the P2P path, read at action time. */
-export function p2pEnabled(): boolean {
-  return read().p2pEnabled;
 }
 
 /** The origin protocol the relay spoke during boot, read at action time. */
@@ -205,46 +175,9 @@ export function notificationTarget(): NotificationTarget | null {
   return target ? immutableCopy(target) : null;
 }
 
-/** The encrypted session path in use; P2P is attempted without blocking relay. */
-export function sessionTransport(): "relay" | "p2p" {
-  return read().sessionTransport;
-}
-
-export function setSessionTransport(transport: "relay" | "p2p"): void {
-  if (read().sessionTransport === transport) return;
-  write((record) => {
-    record.sessionTransport = transport;
-  });
-}
-
-export function setTransportSwitching(switching: boolean): void {
-  if (read().transportSwitching === switching) return;
-  write((record) => {
-    record.transportSwitching = switching;
-  });
-}
-
 export function noteRelayRtt(ms: number | null): void {
   write((record) => {
     record.relayRttMs = ms;
-  });
-}
-
-export function noteP2PAttempt(attempt: FinishedP2PAttemptObservation | null): void {
-  write((record) => {
-    record.lastP2PAttempt = attempt ? detach(attempt) : null;
-  });
-}
-
-export function setNetworkMode(mode: NetworkMode): void {
-  if (read().networkMode === mode) return;
-  // Persist inside the write's batch: a subscriber must not run between the
-  // record change and its storage.
-  batch(() => {
-    write((record) => {
-      record.networkMode = mode;
-    });
-    persistNetworkMode(mode);
   });
 }
 

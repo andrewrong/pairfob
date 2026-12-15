@@ -1,8 +1,5 @@
-import type { NetworkMode } from "../../lib/network-mode";
 import type {
-  FinishedP2PAttemptObservation,
   LiveSession,
-  P2PAttemptObservation,
   PairResult,
   SessionEvent,
 } from "../../lib/protocol/client";
@@ -15,28 +12,15 @@ type SessionEntry = {
   unsubscribe: (() => void) | null;
   activated: number;
   lastLatencyMs: number | null;
-  transport: "relay" | "p2p";
-  lastP2PAttempt: FinishedP2PAttemptObservation | null;
-  attemptListener: P2PAttemptListener | null;
 };
 
-export type SessionConnector = (
-  pair: PairResult,
-  observeP2PAttempt: (observation: P2PAttemptObservation) => void,
-) => Promise<LiveSession>;
+export type SessionConnector = (pair: PairResult) => Promise<LiveSession>;
 export type SessionListener = (daemonId: string, session: LiveSession, event: SessionEvent) => void;
-export type P2PAttemptListener = (
-  daemonId: string,
-  session: LiveSession,
-  attempt: FinishedP2PAttemptObservation,
-) => void;
 
 export type ActivatedSession = {
   session: LiveSession;
   reused: boolean;
   lastLatencyMs: number | null;
-  transport: "relay" | "p2p";
-  lastP2PAttempt: FinishedP2PAttemptObservation | null;
 };
 
 /** A newer same-daemon activate() owns the slot; the older transport is closed. */
@@ -70,32 +54,11 @@ export class ComputerSessions {
     const existing = this.entries.get(pair.daemonId);
     if (existing && existing.deviceId === pair.deviceId && existing.fingerprint === pair.fp) {
       existing.activated = ++this.activation;
-      return {
-        session: existing.session,
-        reused: true,
-        lastLatencyMs: existing.lastLatencyMs,
-        transport: existing.transport,
-        lastP2PAttempt: existing.lastP2PAttempt,
-      };
+      return { session: existing.session, reused: true, lastLatencyMs: existing.lastLatencyMs };
     }
     if (existing) this.remove(pair.daemonId, existing.session);
 
-    let connected: LiveSession | null = null;
-    let pendingAttempt: FinishedP2PAttemptObservation | null = null;
-    const session = await connect(pair, (observation) => {
-      const { result, extra } = observation;
-      if (result === "cancelled") return;
-      const attempt: FinishedP2PAttemptObservation = { result, extra };
-      pendingAttempt = attempt;
-      if (!connected) return;
-      const current = this.entries.get(pair.daemonId);
-      if (!current || current.session !== connected || current.deviceId !== pair.deviceId || current.fingerprint !== pair.fp) {
-        return;
-      }
-      current.lastP2PAttempt = attempt;
-      current.attemptListener?.(pair.daemonId, connected, attempt);
-    });
-    connected = session;
+    const session = await connect(pair);
     if (this.epochs.get(pair.daemonId) !== epoch) {
       // A newer activation for this daemon owns the slot. Never insert the
       // superseded transport over it and never let it evict a current entry.
@@ -109,30 +72,20 @@ export class ComputerSessions {
       unsubscribe: null,
       activated: ++this.activation,
       lastLatencyMs: null,
-      transport: "relay",
-      lastP2PAttempt: pendingAttempt,
-      attemptListener: null,
     };
     this.entries.set(pair.daemonId, entry);
     this.evictOverflow(pair.daemonId);
-    return { session, reused: false, lastLatencyMs: null, transport: "relay", lastP2PAttempt: pendingAttempt };
+    return { session, reused: false, lastLatencyMs: null };
   }
 
-  bind(
-    daemonId: string,
-    session: LiveSession,
-    listen: SessionListener,
-    listenP2PAttempt?: P2PAttemptListener,
-  ): boolean {
+  bind(daemonId: string, session: LiveSession, listen: SessionListener): boolean {
     const entry = this.entries.get(daemonId);
     if (!entry || entry.session !== session || entry.unsubscribe) return false;
     const unsubscribe = session.onEvent((event) => {
       if (event.type === "latency" && typeof event.rttMs === "number") {
         entry.lastLatencyMs = Math.max(0, Math.round(event.rttMs));
-        entry.transport = event.transport ?? entry.transport;
       } else if (event.type === "disconnected" || event.type === "reconnecting") {
         entry.lastLatencyMs = null;
-        entry.transport = "relay";
       }
       listen(daemonId, session, event);
     });
@@ -141,7 +94,6 @@ export class ComputerSessions {
       return false;
     }
     entry.unsubscribe = unsubscribe;
-    entry.attemptListener = listenP2PAttempt ?? null;
     return true;
   }
 
@@ -171,13 +123,6 @@ export class ComputerSessions {
 
   reconnectNow(reason: ReconnectReason = "probe"): void {
     for (const entry of this.entries.values()) entry.session.reconnectNow(reason);
-  }
-
-  syncTransportMode(mode: NetworkMode, except?: LiveSession): void {
-    for (const entry of this.entries.values()) {
-      if (entry.session === except) continue;
-      void entry.session.switchTransport(mode).catch(() => undefined);
-    }
   }
 
   private evictOverflow(protectedDaemonId: string): void {

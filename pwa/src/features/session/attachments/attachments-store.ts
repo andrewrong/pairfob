@@ -643,7 +643,6 @@ export function reissueAttachment(key: string, localId: string): string | null {
       scheduled: false,
       transferPhase: undefined,
       stageTimings: undefined,
-      transferTransport: undefined,
       speedBps: undefined,
       etaSeconds: undefined,
       waiting: false,

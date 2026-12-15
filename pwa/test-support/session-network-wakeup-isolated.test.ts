@@ -21,7 +21,7 @@ async function until(ready: () => boolean) {
   expect(ready()).toBe(true);
 }
 async function interrupted() {
-  live = await sessionOverWS("wss://pairfob.test/v2/ws", socketPair, { networkMode: "relay" });
+  live = await sessionOverWS("wss://pairfob.test/v2/ws", socketPair);
   const events: string[] = [];
   live.onEvent(event => { if (event.type === "reconnecting") events.push(event.message ?? ""); });
   SessionSocket.hold = "bound";
@@ -92,7 +92,7 @@ test("credential revocation wins over a retained wakeup", async () => {
 
 for (const action of ["offline", "close"] as const) {
   test(`a reconnect notification that reenters ${action} cannot start a queued dial`, async () => {
-    live = await sessionOverWS("wss://pairfob.test/v2/ws", socketPair, { networkMode: "relay" });
+    live = await sessionOverWS("wss://pairfob.test/v2/ws", socketPair);
     live.onEvent(event => {
       if (event.type === "reconnecting") {
         if (action === "offline") live!.setNetworkAvailable?.(false); else live!.close();

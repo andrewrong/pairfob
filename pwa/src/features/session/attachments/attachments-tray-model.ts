@@ -9,14 +9,14 @@ import { progressPercent, safeCommittedPath, type AttachmentItem } from "./attac
 /**
  * One visual state per thumbnail. `processing` covers every step that runs
  * without the reader (queued behind another file, compressing, hashing,
- * cancelling); `waiting` needs a direct connection; `paused` needs the reader
+ * cancelling); `waiting` needs the session to be established; `paused` needs the reader
  * to continue; `failed` needs a retry or a status check.
  */
 export type TrayPhase = "processing" | "uploading" | "ready" | "waiting" | "paused" | "failed";
 
 export type TrayContext = {
-  /** A direct connection is up, so queued rows are about to start on their own. */
-  p2pReady: boolean;
+  /** The session is established, so queued rows are about to start on their own. */
+  sessionReady: boolean;
   /** The current draft text; an in-body path counts only while it is still there. */
   draft: string;
 };
@@ -40,8 +40,8 @@ export function trayPhase(item: AttachmentItem, ctx: TrayContext): TrayPhase {
       if (item.scheduled) return "processing";
       // A restored row never starts by itself: the reader continues it.
       if (item.restored) return "paused";
-      // Otherwise it starts as soon as the direct connection is up.
-      return ctx.p2pReady ? "processing" : "waiting";
+      // Otherwise it starts as soon as the session is established.
+      return ctx.sessionReady ? "processing" : "waiting";
   }
 }
 
@@ -51,7 +51,6 @@ export function trayPercent(item: AttachmentItem): number {
 }
 
 export type TrayAction =
-  | "connect"
   | "resume"
   | "retry"
   | "check"
@@ -81,8 +80,6 @@ export function keepsOriginal(item: AttachmentItem): boolean {
 export function trayActions(item: AttachmentItem, ctx: TrayContext, facts: TrayActionFacts): TrayAction[] {
   const phase = trayPhase(item, ctx);
   const actions: TrayAction[] = [];
-  if (phase === "waiting") actions.push("connect");
-  // Continuing connects first when it has to; the reader asks once.
   if (phase === "paused") actions.push("resume");
   if (phase === "failed") {
     if (item.cancelIntent || (facts.hasHandle && !item.recoverable)) actions.push("check");
@@ -105,7 +102,7 @@ export type SendSummary = {
   pendingPercent: number;
   blocked: number;
   blockedNames: string[];
-  waitingP2P: boolean;
+  waitingSession: boolean;
   total: number;
 };
 
@@ -141,7 +138,7 @@ export function summarizeForSend(items: readonly AttachmentItem[], ctx: TrayCont
     pendingPercent,
     blocked: blockedNames.length,
     blockedNames,
-    waitingP2P: blockedNames.length > 0 && waitingOnly,
+    waitingSession: blockedNames.length > 0 && waitingOnly,
     total: items.length,
   };
 }

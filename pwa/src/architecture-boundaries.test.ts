@@ -136,7 +136,6 @@ const layers: LayerPolicy[] = [
     exclude: [
       "features/settings/actions",
       "features/settings/language",
-      "features/settings/network-preference",
       "features/settings/notifications",
     ],
   },
@@ -249,7 +248,6 @@ describe("architecture layer boundaries", () => {
     expect(connectedAdapters("features/settings")).toEqual([
       "features/settings/actions",
       "features/settings/language",
-      "features/settings/network-preference",
       "features/settings/notifications",
     ]);
   });

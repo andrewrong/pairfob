@@ -1,11 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { Direction, DIR_C, DIR_S } from "./aead.ts";
-import { DataFrameChannel } from "./data-channel.ts";
-import { DirectFrameAssembler, splitDirectFrame } from "./direct-frame.ts";
-import { encode, decode, Typ, type Frame } from "./envelope.ts";
+import { encode, Typ, type Frame } from "./envelope.ts";
 import { ProtocolError } from "./errors.ts";
 import type { FrameChannel, FrameChannelKind } from "./frame-channel.ts";
-import { CHANNEL_WRITE_BUDGET } from "./frame-channel.ts";
+import { CHANNEL_WRITE_BUDGET, waitForWriteBudget, type WaitWritable } from "./frame-channel.ts";
 import { heartbeatPayload } from "./frame-socket.ts";
 import { MAX_BULK_IN_FLIGHT, SessionTransport } from "./session-transport.ts";
 import { trackMutationDelivery } from "./session-ws.ts";
@@ -13,48 +11,48 @@ import { trackMutationDelivery } from "./session-ws.ts";
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const UPLOAD_ID = "00000000-0000-4000-8000-000000000001";
 
-class FakeTarget {
-  private listeners = new Map<string, Set<EventListener>>();
-  addEventListener(type: string, listener: EventListener): void {
-    const set = this.listeners.get(type) ?? new Set<EventListener>();
-    set.add(listener);
-    this.listeners.set(type, set);
-  }
-  removeEventListener(type: string, listener: EventListener): void {
-    this.listeners.get(type)?.delete(listener);
-  }
-  emit(type: string, detail?: Record<string, unknown>): void {
-    for (const listener of [...(this.listeners.get(type) ?? [])]) listener({ type, ...detail } as Event);
-  }
-}
-
-class BulkRTC extends FakeTarget {
-  binaryType: BinaryType = "arraybuffer";
-  readyState: RTCDataChannelState = "open";
+/** In-memory frame channel with a byte backlog, like a WebSocket's bufferedAmount. */
+class BulkChannel implements FrameChannel {
+  readonly kind: FrameChannelKind = "relay";
+  readyState: "open" | "closed" = "open";
   bufferedAmount = 0;
-  bufferedAmountLowThreshold = 0;
-  sent: ArrayBuffer[] = [];
   failNext = 0;
-  send(data: ArrayBuffer): void {
-    if (this.failNext > 0) { this.failNext--; throw new Error("send failed"); }
-    this.sent.push(data);
-    // Real RTCDataChannel accounts queued bytes until the network drains them.
-    this.bufferedAmount += data.byteLength;
-  }
-  close(): void {
-    this.readyState = "closed";
-    this.emit("close");
-  }
-  message(data: ArrayBuffer): void { this.emit("message", { data }); }
-}
+  sent: Frame[] = [];
+  private handler: ((frame: Frame) => void) | null = null;
+  private readonly drainHandlers = new Set<() => void>();
+  private readonly closeHandlers = new Set<(error: ProtocolError) => void>();
 
-class BulkPeer extends FakeTarget {
-  iceConnectionState: RTCIceConnectionState = "connected";
-  connectionState: RTCPeerConnectionState = "connected";
-  close(): void {
-    this.iceConnectionState = "closed";
-    this.connectionState = "closed";
+  send(frame: Frame): void {
+    if (this.failNext > 0) { this.failNext--; throw new Error("send failed"); }
+    this.sent.push(frame);
+    // A real socket accounts queued bytes until the network drains them.
+    this.bufferedAmount += encode(frame).length;
   }
+  waitWritable: WaitWritable = (bytes, signal, timeoutMs) => waitForWriteBudget({
+    backlog: () => (this.readyState === "open" ? this.bufferedAmount : null),
+    need: bytes,
+    limit: CHANNEL_WRITE_BUDGET,
+    signal,
+    timeoutMs,
+    onDrain: (handler) => { this.drainHandlers.add(handler); return () => { this.drainHandlers.delete(handler); }; },
+    onClose: (handler) => this.onClose(handler),
+  });
+  close(): void {
+    if (this.readyState === "closed") return;
+    this.readyState = "closed";
+    for (const handler of [...this.closeHandlers]) handler(new ProtocolError("disconnected", "连接已断开"));
+  }
+  next(): Promise<Frame> { return Promise.reject(new ProtocolError("disconnected", "unused")); }
+  use(handler: (frame: Frame) => void): void { this.handler = handler; }
+  onClose(handler: (error: ProtocolError) => void): () => void {
+    this.closeHandlers.add(handler);
+    return () => { this.closeHandlers.delete(handler); };
+  }
+  drain(): void {
+    this.bufferedAmount = 0;
+    for (const handler of [...this.drainHandlers]) handler();
+  }
+  message(frame: Frame): void { this.handler?.(frame); }
 }
 
 function keys(): { c2s: Direction; s2c: Direction; route: Uint8Array } {
@@ -68,47 +66,27 @@ function harness() {
   const c2s = new Direction(key, DIR_C);
   const s2c = new Direction(key, DIR_S);
   const server = new Direction(key, DIR_S); // reply sealer; distinct seq counter
-  const rtc = new BulkRTC();
-  const peer = new BulkPeer();
-  const channel = new DataFrameChannel(rtc as unknown as RTCDataChannel, peer as unknown as RTCPeerConnection);
-  const transport = new SessionTransport(channel, route, c2s, s2c, () => {});
+  const link = new BulkChannel();
+  const transport = new SessionTransport(link, route, c2s, s2c, () => {});
   const disconnects: string[] = [];
   transport.onDisconnect((error) => disconnects.push(error.code));
-  return { c2s, route, rtc, server, transport, disconnects, cleanup: () => transport.close() };
+  return { c2s, route, link, server, transport, disconnects, cleanup: () => transport.close() };
 }
 
-function assembleFrames(buffers: ArrayBuffer[]): Frame[] {
-  // One assembler over the whole stream: interleaved or reordered fragments
-  // throw, so decoding everything also proves whole-frame fragment integrity.
-  const assembler = new DirectFrameAssembler();
-  const frames: Frame[] = [];
-  for (const data of buffers) {
-    const complete = assembler.push(new Uint8Array(data));
-    if (complete) frames.push(decode(complete));
-  }
-  return frames;
-}
-
-function fwdMessages(h: { rtc: BulkRTC; route: Uint8Array }): Array<{ id: string; op: string }> {
+function fwdMessages(h: { link: BulkChannel; route: Uint8Array }): Array<{ id: string; op: string }> {
   const reader = new Direction(new Uint8Array(32).fill(7), DIR_C);
-  return assembleFrames(h.rtc.sent)
+  return h.link.sent
     .filter((frame) => frame.typ === Typ.FWD)
     .map((frame) => JSON.parse(new TextDecoder().decode(reader.open(h.route, frame.payload))) as { id: string; op: string });
 }
 
-function reply(h: { rtc: BulkRTC; server: Direction; route: Uint8Array }, id: string, result: unknown = {}): void {
+function reply(h: { link: BulkChannel; server: Direction; route: Uint8Array }, id: string, result: unknown = {}): void {
   const payload = h.server.seal(h.route, new TextEncoder().encode(JSON.stringify({ v: 1, id, ok: true, result })));
-  for (const chunk of splitDirectFrame(encode({ version: 1, typ: Typ.FWD, flags: 0, routeId: h.route, payload }))) {
-    h.rtc.message(chunk.buffer as ArrayBuffer);
-  }
+  h.link.message({ version: 1, typ: Typ.FWD, flags: 0, routeId: h.route, payload });
 }
 
-function inboundPing(h: { rtc: BulkRTC; route: Uint8Array }, counter: bigint): void {
-  for (const chunk of splitDirectFrame(encode({
-    version: 1, typ: Typ.PING, flags: 0, routeId: h.route, payload: heartbeatPayload(counter),
-  }))) {
-    h.rtc.message(chunk.buffer as ArrayBuffer);
-  }
+function inboundPing(h: { link: BulkChannel; route: Uint8Array }, counter: bigint): void {
+  h.link.message({ version: 1, typ: Typ.PING, flags: 0, routeId: h.route, payload: heartbeatPayload(counter) });
 }
 
 const writeParams = (index: number, version: "" | "V2" = "V2", data = "AAAA") => ({
@@ -120,7 +98,7 @@ describe("bulk pre-seal QoS in SessionTransport", () => {
   test("a buffered bulk write waits, while interactive RPC and control PONG still send, then proceeds after drain", async () => {
     const h = harness();
     try {
-      h.rtc.bufferedAmount = CHANNEL_WRITE_BUDGET;
+      h.link.bufferedAmount = CHANNEL_WRITE_BUDGET;
       let marked = false;
       const bulk = trackMutationDelivery((markSent) =>
         h.transport.rpc(writeOp("V2"), writeParams(0), 5_000, () => { marked = true; markSent(); })).catch((error) => error);
@@ -135,15 +113,14 @@ describe("bulk pre-seal QoS in SessionTransport", () => {
       expect(h.c2s.seq).toBe(1n);
       // A server PING must still be answered with a control PONG on the same wire.
       inboundPing(h, 42n);
-      const frames = assembleFrames(h.rtc.sent);
+      const frames = h.link.sent;
       expect(frames.some((frame) => frame.typ === Typ.PONG)).toBe(true);
       const pingId = fwdMessages(h).find((message) => message.op === "Ping")!.id;
       reply(h, pingId, { t: 1 });
       expect(await ping).toEqual({ t: 1 });
 
       // Drain releases the bulk writer; it seals only AFTER room appeared.
-      h.rtc.bufferedAmount = 0;
-      h.rtc.emit("bufferedamountlow");
+      h.link.drain();
       await sleep(40);
       expect(h.c2s.seq).toBe(2n);
       expect(marked).toBe(true); // onSent fires only after the actual whole send
@@ -205,7 +182,7 @@ describe("bulk pre-seal QoS in SessionTransport", () => {
   test("repeated short-timeout bulk calls release their count and can never grow a queue past 4", async () => {
     const h = harness();
     try {
-      h.rtc.bufferedAmount = CHANNEL_WRITE_BUDGET;
+      h.link.bufferedAmount = CHANNEL_WRITE_BUDGET;
       const active = () => (h.transport as unknown as { bulkActive: number }).bulkActive;
       for (let cycle = 0; cycle < 5; cycle++) {
         const timed: Promise<unknown>[] = [];
@@ -230,31 +207,31 @@ describe("bulk pre-seal QoS in SessionTransport", () => {
     try {
       // Calibrate the real whole-frame wire cost of one full-size V2 write.
       const B64_128K = "A".repeat(174_764); // base64 of 131072 bytes
-      h.rtc.bufferedAmount = 0;
+      h.link.bufferedAmount = 0;
       const calibrated = h.transport.rpc(writeOp("V2"), writeParams(1, "V2", B64_128K), 5_000);
       await sleep(20);
-      const NEED = h.rtc.bufferedAmount; // one whole frame is queued from a zero backlog
+      const NEED = h.link.bufferedAmount; // one whole frame is queued from a zero backlog
       expect(NEED).toBeGreaterThan(100_000);
       const calId = fwdMessages(h)[0]!.id;
       reply(h, calId, {});
       await calibrated;
 
       // Exactly one frame of headroom: a naive parallel burst would overshoot.
-      h.rtc.bufferedAmount = CHANNEL_WRITE_BUDGET - NEED;
+      h.link.bufferedAmount = CHANNEL_WRITE_BUDGET - NEED;
       const jobs: Promise<unknown>[] = [];
       for (let i = 1; i <= 4; i++) {
         jobs.push(h.transport.rpc(writeOp("V2"), writeParams(i, "V2", B64_128K), 5_000).catch((error) => error));
       }
       await sleep(30);
       expect(fwdMessages(h).slice(1).map((message) => message.op)).toEqual([writeOp("V2")]); // only job 1 sealed
-      let peak = h.rtc.bufferedAmount;
+      let peak = h.link.bufferedAmount;
 
       // Each single-frame drain releases exactly ONE serialized job.
       for (let drained = 0; drained < 3; drained++) {
-        h.rtc.bufferedAmount -= NEED;
-        h.rtc.emit("bufferedamountlow");
+        h.link.bufferedAmount -= NEED;
+        h.link.drain();
         await sleep(30);
-        peak = Math.max(peak, h.rtc.bufferedAmount);
+        peak = Math.max(peak, h.link.bufferedAmount);
       }
       // The buffer never crossed the budget, and all four jobs sealed exactly once.
       expect(peak).toBeLessThanOrEqual(CHANNEL_WRITE_BUDGET);
@@ -297,7 +274,7 @@ describe("bulk pre-seal QoS in SessionTransport", () => {
   test("a deadline before seal is a plain timeout: no frame, no nonce, not unknown_outcome, and no late send", async () => {
     const h = harness();
     try {
-      h.rtc.bufferedAmount = CHANNEL_WRITE_BUDGET;
+      h.link.bufferedAmount = CHANNEL_WRITE_BUDGET;
       let marked = false;
       const timed = await trackMutationDelivery((markSent) =>
         h.transport.rpc(writeOp("V2"), writeParams(0), 40, () => { marked = true; markSent(); })).catch((error) => error);
@@ -307,8 +284,7 @@ describe("bulk pre-seal QoS in SessionTransport", () => {
       expect(marked).toBe(false);
 
       // A later drain must not make the timed-out request seal.
-      h.rtc.bufferedAmount = 0;
-      h.rtc.emit("bufferedamountlow");
+      h.link.drain();
       await sleep(50);
       expect(fwdMessages(h)).toHaveLength(0);
 
@@ -326,15 +302,14 @@ describe("bulk pre-seal QoS in SessionTransport", () => {
   test("close before seal rejects the waiting bulk and a later drain never sends", async () => {
     const h = harness();
     try {
-      h.rtc.bufferedAmount = CHANNEL_WRITE_BUDGET;
+      h.link.bufferedAmount = CHANNEL_WRITE_BUDGET;
       const bulk = h.transport.rpc(writeOp("V2"), writeParams(0), 5_000).catch((error) => error);
       await sleep(30);
       h.transport.close();
       const error = await bulk as ProtocolError;
       expect(error.code).toBe("closed");
       expect(h.c2s.seq).toBe(0n);
-      h.rtc.bufferedAmount = 0;
-      h.rtc.emit("bufferedamountlow");
+      h.link.drain();
       await sleep(40);
       expect(fwdMessages(h)).toHaveLength(0);
     } finally { h.cleanup(); }
@@ -343,7 +318,7 @@ describe("bulk pre-seal QoS in SessionTransport", () => {
   test("a send failure AFTER the seal still allocates the nonce and retires the epoch", async () => {
     const h = harness();
     try {
-      h.rtc.failNext = 1;
+      h.link.failNext = 1;
       let marked = false;
       const error = await trackMutationDelivery((markSent) =>
         h.transport.rpc(writeOp("V2"), writeParams(0), 5_000, () => { marked = true; markSent(); })).catch((caught) => caught);
@@ -352,7 +327,7 @@ describe("bulk pre-seal QoS in SessionTransport", () => {
       expect(h.c2s.seq).toBe(1n); // sealed: the nonce is used, epoch must not continue
       expect(marked).toBe(false); // whole frame did not return from send
       expect(h.disconnects).toContain("disconnected");
-      expect(h.rtc.readyState).toBe("closed");
+      expect(h.link.readyState).toBe("closed");
 
       const later = await h.transport.rpc("Ping", { t_ms: 1 }).catch((caught) => caught);
       expect((later as ProtocolError).code).toBe("disconnected");
@@ -360,10 +335,10 @@ describe("bulk pre-seal QoS in SessionTransport", () => {
     } finally { h.cleanup(); }
   });
 
-  test("mixed interactive/bulk traffic keeps a contiguous AEAD sequence and whole-fragment frames", async () => {
+  test("mixed interactive/bulk traffic keeps a contiguous AEAD sequence and whole frames", async () => {
     const h = harness();
     try {
-      h.rtc.bufferedAmount = CHANNEL_WRITE_BUDGET;
+      h.link.bufferedAmount = CHANNEL_WRITE_BUDGET;
       const legacy = h.transport.rpc(writeOp(""), writeParams(0, ""), 5_000).catch((error) => error);
       const v2 = h.transport.rpc(writeOp("V2"), writeParams(1), 5_000).catch((error) => error);
       await sleep(30);
@@ -373,8 +348,7 @@ describe("bulk pre-seal QoS in SessionTransport", () => {
       await sleep(10);
       inboundPing(h, 7n); // control PONG interleaves without touching AEAD ordering
 
-      h.rtc.bufferedAmount = 0;
-      h.rtc.emit("bufferedamountlow");
+      h.link.drain();
       await sleep(40);
 
       const messages = fwdMessages(h);
@@ -393,7 +367,7 @@ describe("bulk pre-seal QoS in SessionTransport", () => {
       await Promise.all([snapshot, ping, legacy, v2]);
 
       // The complete wire (incl. heartbeat PING/PONG) assembles without gaps.
-      const allFrames = assembleFrames(h.rtc.sent);
+      const allFrames = h.link.sent;
       expect(allFrames.filter((frame) => frame.typ === Typ.FWD)).toHaveLength(4);
       expect(allFrames.some((frame) => frame.typ === Typ.PONG)).toBe(true);
     } finally { h.cleanup(); }

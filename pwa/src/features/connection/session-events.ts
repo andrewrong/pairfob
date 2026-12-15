@@ -6,16 +6,13 @@
  */
 import { recordConnectionDiagnostic } from "../../lib/protocol/connection-diagnostics";
 import {
-  noteP2PAttempt,
   noteRelayRtt,
-  sessionTransport,
-  setSessionTransport,
 } from "./connection-store";
 import { currentDaemonId, liveSession } from "../computers/catalog-store";
 import { currentScreen } from "../../app/navigation-store";
 import { isAgentChat, isFullTerminal, lastSnapshotAt, openPaneId } from "../session/session-store";
 import type { ComputerSessions } from "../computers/session-pool";
-import type { FinishedP2PAttemptObservation, LiveSession, SessionEvent } from "../../lib/protocol/client";
+import type { LiveSession, SessionEvent } from "../../lib/protocol/client";
 import { pokeRefreshAction, shouldPullStatus } from "./poll-schedule";
 
 export type SessionEventPorts = {
@@ -29,24 +26,12 @@ export type SessionEventPorts = {
   refreshRuntime(): Promise<void>;
   refreshSnapshot(): Promise<void>;
   wakePane(): void;
-  preloadFullTerminal(): void;
   handleGuidedEvent(event: SessionEvent): boolean;
   handleFullTerminalEvent(event: SessionEvent): boolean;
   handleInactiveTerminal(daemonId: string, session: LiveSession, code?: string): Promise<void>;
   handleActiveTerminal(event: SessionEvent): Promise<void>;
   sessionEventNotice(event: SessionEvent): string;
 };
-
-export function observeP2PAttempt(
-  daemonId: string,
-  session: LiveSession,
-  attempt: FinishedP2PAttemptObservation,
-  ports: SessionEventPorts,
-): void {
-  if (liveSession() !== session || currentDaemonId() !== daemonId) return;
-  noteP2PAttempt(attempt);
-  if (currentScreen() === "settings") ports.commitView();
-}
 
 export function observeSessionEvent(
   pool: ComputerSessions,
@@ -66,13 +51,8 @@ export function observeSessionEvent(
   if (ports.handleGuidedEvent(event)) return;
   if (ports.handleFullTerminalEvent(event) && (event.type === "terminal_frame" || event.type === "terminal_closed")) return;
   if (event.type === "latency" && typeof event.rttMs === "number") {
-    const previousTransport = sessionTransport();
     noteRelayRtt(Math.max(0, Math.round(event.rttMs)));
     if (!stillActive()) return;
-    const next = event.transport ?? previousTransport;
-    if (next === "p2p" || next === "relay") setSessionTransport(next);
-    if (!stillActive()) return;
-    if (next === "p2p" && previousTransport !== "p2p") ports.preloadFullTerminal();
     if (currentScreen() === "settings") ports.commitView();
     return;
   }
@@ -114,8 +94,6 @@ export function observeSessionEvent(
   if (event.type === "disconnected" || event.type === "reconnecting") {
     ports.retireAgentTraceReads();
     noteRelayRtt(null);
-    if (!stillActive()) return;
-    setSessionTransport("relay");
     if (!stillActive()) return;
     ports.stopPolling();
     ports.showStatus(ports.sessionEventNotice(event), true);

@@ -1,6 +1,6 @@
 // Wait-before-first-send readiness gate for attachment upload mutations.
 //
-// A navigator.connection change makes DirectSessionDriver.probe re-verify the
+// A navigator.connection change makes SessionProbe.probe re-verify the
 // LIVE epoch with an encrypted Ping and publishes a public "checking" event
 // even when the socket is healthy. Interactive controls must keep failing
 // immediately during that window, but a long attachment upload must PAUSE its

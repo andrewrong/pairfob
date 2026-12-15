@@ -24,9 +24,7 @@ import {
 import {
   connectionStore,
   networkOnline,
-  noteP2PAttempt,
   noteRelayRtt,
-  setSessionTransport,
   setPhase,
   setConnectFailure,
   setRetryingUnreachable,
@@ -37,14 +35,12 @@ import {
   ComputerSessions,
   SupersededActivationError,
   type ActivatedSession,
-  type P2PAttemptListener,
   type SessionConnector,
   type SessionListener,
 } from "../computers/session-pool";
 import { credentialIsBurned, phaseAfterComputers, sortComputers } from "../../lib/computer-catalog";
 import { t } from "../../lib/i18n";
 import { FRIENDLY_ERROR, messageOf, sessionEventNotice } from "../../lib/notices";
-import type { NetworkMode } from "../../lib/network-mode";
 import { ProtocolError, type PairResult } from "../../lib/protocol/client";
 import type { LiveSession, ReconnectReason } from "../../lib/protocol/session-types";
 import {
@@ -63,7 +59,6 @@ export type LifecycleContext = {
   pool: ComputerSessions;
   defaultConnect: SessionConnector;
   onSessionEvent: SessionListener;
-  onP2PAttempt: P2PAttemptListener;
   ports: LifecyclePorts;
   retirement: RetirementPorts;
 };
@@ -162,14 +157,6 @@ export function reconnectLiveSessions(reason: ReconnectReason, ctx: LifecycleCon
   if (active && (!daemonId || !ctx.pool.has(daemonId, active))) active.reconnectNow(reason);
 }
 
-export function syncInactiveTransportMode(
-  mode: NetworkMode,
-  ctx: LifecycleContext,
-  active?: LiveSession,
-): void {
-  ctx.pool.syncTransportMode(mode, active);
-}
-
 export async function landAfterDisconnect(
   ctx: LifecycleContext,
   opts: { daemonId?: string | null; code?: string; error?: unknown; silent?: boolean },
@@ -260,13 +247,11 @@ export async function establish(
   // Complete the retained entry's listener lifetime before checking the
   // attempt: a superseded activation that inserted its session must not leave
   // a listener-less entry that a later reuse would adopt silently.
-  const bound = ctx.pool.bind(destination.daemonId, session, ctx.onSessionEvent, ctx.onP2PAttempt);
+  const bound = ctx.pool.bind(destination.daemonId, session, ctx.onSessionEvent);
   if (!stillThisAttempt(attempt)) return;
   batch(() => {
     attachLiveSession(session);
     noteRelayRtt(activated.lastLatencyMs);
-    setSessionTransport(activated.transport);
-    noteP2PAttempt(activated.lastP2PAttempt);
   });
   if (!stillThisAttempt(attempt)) return;
   if (!bound && !ctx.pool.has(destination.daemonId, session)) {
@@ -278,7 +263,6 @@ export async function establish(
   await ctx.ports.saveCredential(seen).catch(() => undefined);
   if (!stillThisAttempt(attempt)) return;
   session.setNetworkAvailable(networkOnline());
-  if (activated.reused) void session.switchTransport(connectionStore.get().networkMode).catch(() => undefined);
   reloadCompletionSeen();
   batch(() => {
     // The list's first paint must read "reading", not "cannot confirm Herdr":

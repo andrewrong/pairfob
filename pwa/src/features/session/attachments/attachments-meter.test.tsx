@@ -6,7 +6,7 @@ import { setLang } from "../../../lib/i18n";
 import { NO_OPERATION_CAPABILITIES } from "../../../lib/operations";
 import { ProtocolError } from "../../../lib/protocol/errors";
 import type { LiveSession, PairResult } from "../../../lib/protocol/client";
-import { setPhase, setSessionTransport } from "../../connection/connection-store";
+import { setPhase } from "../../connection/connection-store";
 import { applyCapabilities } from "../../operations/capabilities-store";
 import { attachLiveSession, setCredential } from "../../computers/catalog-store";
 import { selectPane, setFullTerminal } from "../session-store";
@@ -148,7 +148,7 @@ const session = { isConnected: () => true } as unknown as LiveSession;
 beforeEach(async () => {
   await resetBoardTestDOM();
   setLang("en");
-  setPhase("live"); setSessionTransport("p2p");
+  setPhase("live");
   setScreen("pane");
   selectPane("p1");
   setFullTerminal(false);

@@ -8,7 +8,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 describe("upload probe-wait gate integration (isolated child process)", () => {
-  test("same-epoch probe pauses then dispatches once; retirement/switch/close/timeout reject unsent; controls still block", async () => {
+  test("same-epoch probe pauses then dispatches once; retirement/close/timeout reject unsent; controls still block", async () => {
     const here = dirname(fileURLToPath(import.meta.url));
     const pwaRoot = resolve(here, "../../..");
     const target = resolve(pwaRoot, "test-support", "session-upload-probe-wait-isolated.test.ts");
@@ -23,7 +23,7 @@ describe("upload probe-wait gate integration (isolated child process)", () => {
     if (exit !== 0) {
       throw new Error(`isolated probe-wait test exited ${exit}\n${stdout}\n${stderr}`);
     }
-    expect(stderr).toContain("11 pass");
+    expect(stderr).toContain("9 pass");
     expect(stderr).toContain("0 fail");
   }, 30_000);
 });

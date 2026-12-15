@@ -2,7 +2,7 @@ import { Direction, DIR_C, DIR_S } from "../src/lib/protocol/aead";
 import { decode, Typ, jsonFrame, type Frame } from "../src/lib/protocol/envelope";
 import { ProtocolError } from "../src/lib/protocol/errors";
 
-// A minimal encrypted transport fixture: both relay and P2P Wires are real
+// A minimal encrypted transport fixture: the relay Wire is real
 // AEAD epochs the production SessionTransport drives. Negotiation I/O is stubbed
 // in the test; the wire itself answers Ping and WorkspaceMediaClose.
 export function deferred<T>() {
@@ -24,7 +24,7 @@ export class Wire {
   seen = new Map<string, ReturnType<typeof deferred<unknown>>>();
   ws = { readyState: 1, send: (bytes: ArrayBuffer) => this.send(decode(new Uint8Array(bytes))), close: () => this.close() };
 
-  constructor(readonly kind: "relay" | "p2p", readonly serial: number) {}
+  constructor(readonly kind: "relay", readonly serial: number) {}
 
   epoch() {
     return { routeId: this.route, c2s: new Direction(this.ckey, DIR_C), s2c: new Direction(this.skey, DIR_S) };

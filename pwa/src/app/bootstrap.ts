@@ -5,7 +5,6 @@ import { detectLang, initI18n, langPref, setLang, t } from "../lib/i18n";
 import { messageOf } from "../lib/notices";
 import { loadOriginConfig, originConfigErrorIsRecoverable } from "../lib/origin-config";
 import { registerSessionView } from "../features/session/register";
-import { preloadFullTerminalXterm } from "../features/session/full-terminal/full-terminal-loader";
 import { handleFullTerminalVisibility } from "../features/session/full-terminal/full-terminal";
 import { initSwipeBack } from "../features/session/pane-actions";
 import { restoreAgentReadingPosition } from "../features/session/chat/agent-chat-controller";
@@ -35,7 +34,6 @@ import {
   connectionStore,
   networkOnline,
   phase as currentPhase,
-  sessionTransport as currentSessionTransport,
   setNetworkOnline,
   setPhase,
 } from "../features/connection/connection-store";
@@ -200,7 +198,6 @@ function applyNetworkAvailability(available: boolean): void {
     if (bootBlockedByNetwork && currentPhase() === "connect") void boot(bootGeneration);
     return;
   }
-  if (currentSessionTransport() === "p2p") preloadFullTerminalXterm();
   if (changed) showStatus(t("net.restored"));
   if (!changed) reconnectLiveSessions("probe");
   if (liveSession()?.isConnected()) {

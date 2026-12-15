@@ -153,28 +153,6 @@ test("mobile settings is a tab root: a page title, no back bar, and the tab bar"
   expect(app.querySelector(".settings-title")?.textContent).toBe("Settings");
 });
 
-test("a domain-driven re-render keeps focus on the network radio", () => {
-  act(() => applyOriginConfig({ protocol: 2, p2p: true }));
-  mountSettingsLive();
-  const app = appRoot();
-  act(() => app.querySelector<HTMLButtonElement>("button.cp-main")!.click());
-  const relay = app.querySelector<HTMLButtonElement>(".route-group button[role=radio]:nth-child(3)");
-  if (!(relay instanceof HTMLButtonElement) || relay.querySelector(".set-item-label")?.textContent !== "Relay only") {
-    throw new Error("missing Relay radio");
-  }
-  act(() => relay.focus());
-  expect(document.activeElement).toBe(relay);
-  // An unrelated notice publication re-renders the subscribed settings subtree.
-  act(() => {
-    showStatus("re-render focus probe", true);
-    commitView();
-  });
-  expect(document.activeElement).toBeInstanceOf(HTMLButtonElement);
-  expect((document.activeElement as HTMLButtonElement).querySelector(".set-item-label")?.textContent).toBe("Relay only");
-  expect((document.activeElement as HTMLButtonElement).getAttribute("role")).toBe("radio");
-  act(() => clearNotice());
-});
-
 test("persistent settings notice updates and clears through the mounted subscription", () => {
   // Settings page without a live session: the mounted AppNotice is the notice.
   act(() => {

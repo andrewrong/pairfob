@@ -7,6 +7,6 @@ describe("session latency diagnostics", () => {
     const transport = source.slice(source.indexOf("class SessionTransport"));
     expect(transport).toContain("beat();");
     expect(transport).toContain("performance.now() - this.expectedPongAt");
-    expect(transport).toContain('this.emit({ type: "latency", rttMs, transport: this.channel.kind })');
+    expect(transport).toContain('this.emit({ type: "latency", rttMs })');
   });
 });

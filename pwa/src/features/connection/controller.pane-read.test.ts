@@ -11,7 +11,7 @@ import { registerSessionView } from "../session/register";
 import { NO_OPERATION_CAPABILITIES } from "../../lib/operations";
 import { attachLiveSession, setCredential } from "../computers/catalog-store";
 import { applyCapabilities } from "../operations/capabilities-store";
-import { setNetworkOnline, setPhase, setSessionTransport } from "./connection-store";
+import { setNetworkOnline, setPhase } from "./connection-store";
 import {
   applySnapshot,
   dashboardStore,
@@ -75,7 +75,7 @@ function resetPaneReadFixture(): void {
   setPaneComposeLive("p2", false);
   applyCapabilities({ ...NO_OPERATION_CAPABILITIES }, []);
   setNetworkOnline(true);
-  setSessionTransport("relay");
+
 }
 
 function bootDeskPane(status: "idle" | "done"): void {
@@ -312,17 +312,12 @@ describe("per-pane input mode", () => {
   });
 
   test("opening a completed pane acknowledges it in every display mode", async () => {
-    for (const { mode, transport } of [
-      { mode: "guided", transport: "relay" },
-      { mode: "agent", transport: "relay" },
-      { mode: "full", transport: "p2p" },
-      { mode: "auto", transport: "p2p" },
-    ] as const) {
+    for (const mode of ["guided", "agent", "full", "auto"] as const) {
       setPhase("live");
       setScreen("home");
       selectPane("");
       setNetworkOnline(true);
-      setSessionTransport(transport);
+
       applyCapabilities({ ...NO_OPERATION_CAPABILITIES, history: true }, []);
       setPaneTermMode("p1", mode);
       applySnapshot({

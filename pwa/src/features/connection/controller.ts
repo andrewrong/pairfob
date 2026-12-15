@@ -1,6 +1,4 @@
-import { bindInactiveNetworkPreference } from "../settings/network-preference";
 import { t } from "../../lib/i18n";
-import type { NetworkMode } from "../../lib/network-mode";
 import { deleteCredential, loadCatalog, rememberLastUsed, saveCredential } from "../../lib/credentials";
 import {
   ProtocolError,
@@ -49,7 +47,7 @@ import { applyComposeDraft, bumpViewIncarnation, captureComposeDraft, currentVie
 import { clearAgentTraceCache } from "../../lib/agent-trace-cache";
 import { liveView, liveViewIsCurrent } from "./generations";
 import { openPaneWithOwner as openOwnedPane, type PaneNavigation } from "./open-pane";
-import { observeP2PAttempt, observeSessionEvent } from "./session-events";
+import { observeSessionEvent } from "./session-events";
 import { refreshSnapshot as observeSnapshot } from "./snapshot";
 import type { LifecyclePorts } from "./ports";
 import {
@@ -62,7 +60,6 @@ import {
   reconnectLiveSessions as reconnectPool,
   reloadComputers as reloadComputerCatalog,
   setLiveNetworkAvailable as setPoolNetwork,
-  syncInactiveTransportMode as syncPoolTransport,
 } from "./lifecycle";
 import type { RetirementPorts } from "./retirement";
 import { isDesk } from "../../app/viewport";
@@ -121,17 +118,8 @@ export function paneFallbackDelayMs(): number {
   return panePollDelayMs(isAgentChat(), selectedAgent()?.status === "working", unchanged);
 }
 const computerSessions = new ComputerSessions(3);
-const connectComputerSession: SessionConnector = (credential, observeP2PAttempt) => {
-  const session = sessionOverWS(wsURLForOrigin(credential.endpointOrigin, credential.daemonId), credential, {
-	 p2p: false,
-    networkMode: connectionStore.get().networkMode,
-    onP2PAttempt: (observation) => {
-      // Forward the finished observation into the pool's connector channel: it
-      // records attempts that land before bind (adopted later as the entry's
-      // lastP2PAttempt) and routes later ones to the bound lifecycle listener.
-      observeP2PAttempt(observation);
-    },
-  });
+const connectComputerSession: SessionConnector = (credential) => {
+  const session = sessionOverWS(wsURLForOrigin(credential.endpointOrigin, credential.daemonId), credential);
   watchUserSends(session);
   return session;
 };
@@ -182,7 +170,6 @@ const lifecycle: LifecycleContext = {
   pool: computerSessions,
   defaultConnect: connectComputerSession,
   onSessionEvent: (daemonId, session, event) => onSessionEvent(daemonId, session, event),
-  onP2PAttempt: (daemonId, session, attempt) => onP2PAttempt(daemonId, session, attempt),
   ports: lifecyclePorts,
   retirement: retirementPorts,
 };
@@ -207,10 +194,6 @@ export function reconnectLiveSessions(reason: ReconnectReason = "probe"): void {
   reconnectPool(reason, lifecycle);
 }
 
-export function syncInactiveTransportMode(mode: NetworkMode, active?: LiveSession): void {
-  syncPoolTransport(mode, lifecycle, active);
-}
-bindInactiveNetworkPreference(syncInactiveTransportMode);
 
 
 export async function landAfterDisconnect(opts: {
@@ -237,7 +220,6 @@ const sessionEventPorts = {
   refreshRuntime: () => recoverVisibleSession(),
   refreshSnapshot: () => refreshSnapshot(),
   wakePane: () => { resetPaneBackoff(); livePolling.wakePane(); },
-  preloadFullTerminal: preloadFullTerminalXterm,
   handleGuidedEvent: (event: SessionEvent) => guidedScrollController.handleEvent(event),
   handleFullTerminalEvent,
   handleInactiveTerminal: (daemonId: string, session: LiveSession, code?: string) =>
@@ -245,14 +227,6 @@ const sessionEventPorts = {
   handleActiveTerminal: (event: SessionEvent) => handleTerminal(event),
   sessionEventNotice,
 };
-
-function onP2PAttempt(
-  daemonId: string,
-  session: LiveSession,
-  attempt: Parameters<typeof observeP2PAttempt>[2],
-): void {
-  observeP2PAttempt(daemonId, session, attempt, sessionEventPorts);
-}
 
 function onSessionEvent(daemonId: string, session: LiveSession, event: SessionEvent): void {
   observeSessionEvent(computerSessions, daemonId, session, event, sessionEventPorts);

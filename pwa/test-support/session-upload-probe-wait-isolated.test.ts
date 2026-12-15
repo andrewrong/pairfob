@@ -3,19 +3,15 @@
 // (the repository isolation location) so the default `bun test src` suite never
 // collects it: like session-upload-v2-isolated.test.ts it stubs process-global
 // network/negotiation I/O with mock.module. Production session, gate,
-// DirectSessionDriver probe path, switch barrier and both AEAD transports are
-// real code; the wire scripts encrypted Ping/probe outcomes.
+// SessionProbe path and the AEAD transport are real code; the wire scripts encrypted Ping/probe outcomes.
 import { expect, mock, test } from "bun:test";
 import { ProbeWire } from "./probe-wire-fixture.ts";
-import { bytesToHex } from "../src/lib/protocol/bytes.ts";
 import { fingerprint16 } from "../src/lib/protocol/hello.ts";
 import * as sockets from "../src/lib/protocol/frame-socket.ts";
 import * as handshake from "../src/lib/protocol/session-handshake.ts";
-import * as upgrades from "../src/lib/protocol/session-upgrade.ts";
 import type { UploadState, UploadWriteInput } from "../src/lib/protocol/attachments.ts";
 
 let relay: ProbeWire;
-let direct: ProbeWire;
 let active: ProbeWire;
 
 mock.module("../src/lib/protocol/frame-socket.ts", () => ({ ...sockets, openWS: async () => relay as never }));
@@ -23,14 +19,6 @@ mock.module("../src/lib/protocol/session-handshake.ts", () => ({
   ...handshake,
   establishSessionEpoch: async (channel: ProbeWire) => channel.epoch(),
 }));
-mock.module("../src/lib/protocol/session-upgrade.ts", () => ({
-  ...upgrades,
-  prepareDirectSession: async () => ({
-    attemptId: "p2p_0123456789abcdef", iceGathering: "complete", channel: direct,
-    epoch: direct.epoch(), close: () => direct.close(),
-  }),
-}));
-
 const { sessionOverWS } = await import("../src/lib/protocol/session-ws.ts");
 
 const pk = new Uint8Array(32).fill(3);
@@ -50,7 +38,6 @@ type Live = {
   close(): void;
   onEvent(listener: (event: { type: string }) => void): () => void;
   reconnectNow(reason: "path" | "probe"): void;
-  switchTransport(target: "p2p" | "relay"): Promise<void>;
   sendText(paneId: string, text: string): Promise<unknown>;
   terminalInput(terminalId: string, sequence: number, data: Uint8Array): Promise<unknown>;
   workspaceUploadStatus(paneId: string, uploadId: string): Promise<UploadState>;
@@ -119,33 +106,15 @@ function gatePending(live: Live): number {
   return (live as unknown as { uploadReadiness: { pendingCount: number } }).uploadReadiness.pendingCount;
 }
 
-async function withSession(
-  run: (live: Live, wire: ProbeWire) => Promise<void>,
-  options: { p2p?: boolean; sessionP2P?: boolean } = {},
-): Promise<void> {
+async function withSession(run: (live: Live, wire: ProbeWire) => Promise<void>): Promise<void> {
   relay = new ProbeWire("relay", 1);
-  direct = new ProbeWire("p2p", 2);
-  const originalRTC = Object.getOwnPropertyDescriptor(globalThis, "RTCPeerConnection");
-  Object.defineProperty(globalThis, "RTCPeerConnection", { configurable: true, writable: true, value: class {} });
-  const live = await sessionOverWS(URL_, pair as never, { networkMode: "relay", p2p: options.sessionP2P ?? true });
+  const live = await sessionOverWS(URL_, pair as never);
   try {
     active = relay;
-    // The failed-switch scenario starts on Relay; transfer/probe cases
-    // establish P2P through the production switch barrier.
-    if (!options.p2p && options.sessionP2P !== false) {
-      const switching = live.switchTransport("p2p");
-      const commit = await relay.wait("TransportCommit") as { id: string; params: { attempt_id: string } };
-      relay.reply(commit, { attempt_id: commit.params.attempt_id, route_id: bytesToHex(direct.route), transport: "webrtc" });
-      await switching;
-      active = direct;
-    }
     await run(live as Live, active);
   } finally {
     live.close();
     relay.close();
-    direct.close();
-    if (originalRTC) Object.defineProperty(globalThis, "RTCPeerConnection", originalRTC);
-    else delete (globalThis as unknown as { RTCPeerConnection?: unknown }).RTCPeerConnection;
   }
 }
 
@@ -215,23 +184,6 @@ test("explicit close() settles a paused upload promptly (no 8s deadline) with ze
   expect(Date.now() - start).toBeLessThan(500);
   expect(nonPingOps(wire)).toEqual([]);
 }));
-
-test("a failed P2P switch never permits file transfer on the surviving relay", () => withSession(async (live, wire) => {
-  const switching = live.switchTransport("p2p");
-  const commit = (await wire.wait("TransportCommit")) as { id: string };
-  expect(live.isConnected()).toBe(true); // relay itself never went through checking
-
-  const blocked = live.workspaceUploadWriteV2(writeInput(0));
-  await expect(blocked).rejects.toMatchObject({ code: "disconnected" });
-  expect(uploadOps(wire)).toEqual([]);
-
-  wire.reply(commit, null, false);
-  await expect(switching).rejects.toThrow(/P2P|直连/);
-  expect(live.isConnected()).toBe(true); // same epoch survived
-
-  await expect(live.workspaceUploadWriteV2(writeInput(1))).rejects.toThrow("P2P");
-  expect(uploadOps(wire)).toEqual([]);
-}, { p2p: true }));
 
 test("the bounded 8s wait rejects UNSENT with timeout and leaves no frames behind", () => withSession(async (live, wire) => {
   const realSetTimeout = globalThis.setTimeout;
@@ -329,29 +281,7 @@ test("the ready fast path is unchanged: upload begin/commit/cancel dispatch on b
 }));
 
 
-test("Relay blocks upload families while Status and cancellation remain usable", () => withSession(async (live, wire) => {
-  const input = { pane_id: PANE, upload_id: UPLOAD_ID, name: "a.bin", size: 262144, sha256: SHA, mime: "application/octet-stream" };
-  for (const send of [
-    () => live.workspaceUploadBegin(input), () => live.workspaceUploadBeginV2(input),
-    () => live.workspaceUploadWrite(writeInput(0)), () => live.workspaceUploadWriteV2(writeInput(0)),
-    () => live.workspaceUploadCommit(PANE, UPLOAD_ID), () => live.workspaceUploadCommitV2(PANE, UPLOAD_ID),
-  ]) await expect(send()).rejects.toThrow("P2P");
-  expect(uploadOps(wire)).toEqual([]);
-  const status = live.workspaceUploadStatus(PANE, UPLOAD_ID);
-  const [read] = await requestsFor("WorkspaceUploadStatus", 1);
-  wire.reply(read, legacyState());
-  await status;
-  const cancel = live.workspaceUploadCancel(PANE, UPLOAD_ID);
-  const [remove] = await requestsFor("WorkspaceUploadCancel", 1);
-  wire.reply(remove, legacyState({ state: "cancelled" }));
-  await cancel;
-  const cancelV2 = live.workspaceUploadCancelV2(PANE, UPLOAD_ID);
-  const [removeV2] = await requestsFor("WorkspaceUploadCancelV2", 1);
-  wire.reply(removeV2, v2State({ state: "cancelled" }));
-  await cancelV2;
-}, { p2p: true }));
-
-test("a session created with p2p false sends upload Begin, Write and Commit on the relay", () => withSession(async (live, wire) => {
+test("upload Begin, Write and Commit dispatch on the established session", () => withSession(async (live, wire) => {
   const input = { pane_id: PANE, upload_id: UPLOAD_ID, name: "a.bin", size: 262144, sha256: SHA, mime: "application/octet-stream" };
   const begin = live.workspaceUploadBeginV2(input);
   const [beginReq] = await requestsFor("WorkspaceUploadBeginV2", 1);
@@ -367,4 +297,4 @@ test("a session created with p2p false sends upload Begin, Write and Commit on t
     path: "/repo/.pairfob/attachments/1b7f/a.bin", relative_path: ".pairfob/attachments/1b7f/a.bin",
     name: "a.bin", mime: "application/octet-stream" });
   await commit;
-}, { sessionP2P: false }));
+}));

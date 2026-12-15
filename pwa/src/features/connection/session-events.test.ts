@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import "../../../test-support/boot-dom";
 import type { LiveSession, PairResult } from "../../lib/protocol/client";
 import { attachLiveSession, liveSession, setCredential } from "../computers/catalog-store";
-import { connectionStore, noteRelayRtt, sessionTransport, setSessionTransport } from "./connection-store";
+import { connectionStore, noteRelayRtt } from "./connection-store";
 import { setScreen } from "../../app/navigation-store";
 import { resetObservationLifecycle, selectPane, setAgentChat } from "../session/session-store";
 import { batch } from "../../shared/model/domain-store";
@@ -31,7 +31,6 @@ const eventPorts: SessionEventPorts = {
     calls.push("snapshot");
   },
   wakePane: () => calls.push("pane"),
-  preloadFullTerminal: () => calls.push("preload"),
   handleGuidedEvent: () => false,
   handleFullTerminalEvent: () => false,
   handleInactiveTerminal: async () => {
@@ -61,7 +60,7 @@ beforeEach(async () => {
   batch(() => {
     setCredential(pair);
     noteRelayRtt(null);
-    setSessionTransport("relay");
+
   });
 });
 
@@ -72,14 +71,13 @@ afterEach(() => {
 });
 
 describe("session event observation", () => {
-  test("foreground checking and the first retry preserve P2P presentation without a warning", () => {
+  test("foreground checking and the first retry keep the live presentation without a warning", () => {
     session.isChecking = () => true;
-    setSessionTransport("p2p");
+
     for (const type of ["checking", "disconnected", "reconnecting"] as const) {
       calls = [];
       observeSessionEvent(pool, "A", session, { type }, eventPorts);
       expect(calls).toEqual(["stop", "clear", "commitView"]);
-      expect(sessionTransport()).toBe("p2p");
     }
     session.isChecking = () => false;
     calls = [];
@@ -87,58 +85,19 @@ describe("session event observation", () => {
     expect(calls).toEqual(["clear", "start", "commitView", "runtime"]);
   });
 
-  test("a latency RTT publication switching sessions cannot write the old event's transport", () => {
+  test("a latency RTT publication switching sessions cannot write the old event's state", () => {
     stops.push(connectionStore.subscribe(() => {
       if (connectionStore.get().relayRttMs === 8 && liveSession() === session) {
         attachLiveSession({ isConnected: () => true } as unknown as LiveSession);
-        setSessionTransport("relay");
       }
     }));
-    observeSessionEvent(pool, "A", session, { type: "latency", rttMs: 8, transport: "p2p" }, eventPorts);
-    expect(connectionStore.get().sessionTransport).toBe("relay");
+    observeSessionEvent(pool, "A", session, { type: "latency", rttMs: 8 }, eventPorts);
     expect(calls).toEqual([]);
   });
 
-  test("a latency event without transport preserves the canonical pending transport", () => {
-    // Baseline published projection is relay.
-    setSessionTransport("relay");
-    const relaySnapshot = connectionStore.get();
-    // The canonical live transport advances to p2p through the named action;
-    // the bridge staged this as a dirty-only write (live p2p, published
-    // projection still relay until the next commit). Pin the published reader
-    // to the relay projection until the event's own publication supersedes it,
-    // which a subscription observes synchronously. Restored in finally.
-    setSessionTransport("p2p");
-    expect(sessionTransport()).toBe("p2p");
-    const originalGet = connectionStore.get;
-    let pinned = true;
-    connectionStore.get = () => (pinned ? relaySnapshot : originalGet.call(connectionStore));
-    const unsubscribe = connectionStore.subscribe(() => { pinned = false; });
-    try {
-      expect(connectionStore.get().sessionTransport).toBe("relay");
-
-      observeSessionEvent(pool, "A", session, { type: "latency", rttMs: 8 }, eventPorts);
-
-      // The event carried no transport, so the observer kept the canonical
-      // live value (p2p) and its own publication flushed it to the projection;
-      // a reader that answered from the stale snapshot would have reset to relay.
-      expect(sessionTransport()).toBe("p2p");
-      expect(connectionStore.get().sessionTransport).toBe("p2p");
-      expect(calls).toEqual([]);
-    } finally {
-      unsubscribe();
-      connectionStore.get = originalGet;
-    }
-  });
-
-  test("an ordinary latency update rounds RTT, adopts transport and preloads once", () => {
-    observeSessionEvent(pool, "A", session, { type: "latency", rttMs: 8.2, transport: "p2p" }, eventPorts);
+  test("an ordinary latency update rounds the RTT", () => {
+    observeSessionEvent(pool, "A", session, { type: "latency", rttMs: 8.2 }, eventPorts);
     expect(connectionStore.get().relayRttMs).toBe(8);
-    expect(connectionStore.get().sessionTransport).toBe("p2p");
-    expect(calls).toEqual(["preload"]);
-    calls = [];
-    // Already on p2p: no second preload.
-    observeSessionEvent(pool, "A", session, { type: "latency", rttMs: 9, transport: "p2p" }, eventPorts);
     expect(calls).toEqual([]);
   });
 
@@ -176,7 +135,7 @@ describe("session event observation", () => {
     stops.push(connectionStore.subscribe(() => {
       if (connectionStore.get().relayRttMs === null && liveSession() === session) {
         attachLiveSession({ isConnected: () => true } as unknown as LiveSession);
-        setSessionTransport("relay");
+
       }
     }));
     observeSessionEvent(pool, "A", session, { type: "disconnected" }, eventPorts);

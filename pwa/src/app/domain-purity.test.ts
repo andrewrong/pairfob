@@ -6,7 +6,7 @@ import type { DomainEnvironment } from "../shared/model/domain-environment";
 const pwaRoot = fileURLToPath(new URL("../..", import.meta.url));
 
 const { hydrateApplicationState } = await import("./hydrate");
-const { connectionStore, initialConnection, networkMode, networkOnline, setNetworkMode, setNetworkOnline } = await import("../features/connection/connection-store");
+const { connectionStore, initialConnection, networkOnline, setNetworkOnline } = await import("../features/connection/connection-store");
 const { composeLive, composeStore, setComposeLive } = await import("../features/session/compose-store");
 const { publishAllDomains } = await import("./domain-publication");
 const {
@@ -16,7 +16,6 @@ const {
   setDefaultComposeLive, setDefaultTermMode, setKeysExpanded, setListGroup, setPadKind,
   setTermFontPx, setTermGrid, setTermWrap, termCols, termFit, termFontPx, termWrap,
 } = await import("../features/settings/preferences-store");
-const { NETWORK_MODE_KEY } = await import("../lib/network-mode");
 
 // Named baseline capture and restore for the fields hydration owns. A state
 // facade write cannot restore these: each restored value goes through its real
@@ -27,7 +26,6 @@ const before = {
   defaultTermMode: defaultTermMode(), defaultComposeLive: defaultComposeLive(),
   composeLive: composeLive(),
   networkOnline: networkOnline(),
-  networkMode: networkMode(),
 };
 
 // The persisted preference setters below also write their raw storage keys. The
@@ -38,7 +36,7 @@ const before = {
 // reset). This keeps the canonical/raw divergence honest.
 const RAW_KEYS = [
   TERM_WRAP_KEY, TERM_FIT_KEY, TERM_COLS_KEY, KEYS_EXPANDED_KEY, PAD_KIND_KEY,
-  LIST_GROUP_KEY, DEFAULT_TERM_MODE_KEY, DEFAULT_COMPOSE_LIVE_KEY, NETWORK_MODE_KEY,
+  LIST_GROUP_KEY, DEFAULT_TERM_MODE_KEY, DEFAULT_COMPOSE_LIVE_KEY,
 ] as const;
 const rawBefore = Object.fromEntries(RAW_KEYS.map((key) => [key, localStorage.getItem(key)])) as
   Record<(typeof RAW_KEYS)[number], string | null>;
@@ -54,7 +52,7 @@ afterEach(() => {
   setDefaultComposeLive(before.defaultComposeLive);
   setComposeLive(before.composeLive);
   setNetworkOnline(before.networkOnline);
-  setNetworkMode(before.networkMode);
+
   publishAllDomains();
   // Raw storage last: the canonical restore already fixed the record; now return
   // each affected key to its exact pre-mutation raw value (null => absent).
@@ -87,7 +85,6 @@ describe("domain models import without a browser", () => {
 
   test("model defaults are pure: no reachability guess, no responsive font, no storage", () => {
     expect(initialConnection().networkOnline).toBeTrue();
-    expect(initialConnection().networkMode).toBe("auto");
     expect(initialPreferences().termFontPx).toBe(12);
     expect(initialPreferences().termWrap).toBeFalse();
     expect(initialPreferences().termFit).toBe("pan");
@@ -118,7 +115,6 @@ describe("boot hydration", () => {
       "pairfob:listGroup": "space",
       "pairfob:defaultTermMode": "agent",
       "pairfob:defaultComposeLive": "1",
-      "pairfob:networkMode": "relay",
     }, { online: false }));
 
     expect(preferencesStore.get().termFontPx).toBe(18);
@@ -133,7 +129,6 @@ describe("boot hydration", () => {
     // The compose field follows the hydrated default, not a second storage read.
     expect(composeStore.get().composeLive).toBeTrue();
     expect(connectionStore.get().networkOnline).toBeFalse();
-    expect(connectionStore.get().networkMode).toBe("relay");
     // One transaction: each hydrated domain published once, not once per field.
     expect(notifications).toBe(3);
     for (const release of releases) release();
@@ -143,7 +138,6 @@ describe("boot hydration", () => {
     hydrateApplicationState(environment({}, { desk: true }));
     expect(preferencesStore.get().termFontPx).toBe(13);
     expect(connectionStore.get().networkOnline).toBeTrue();
-    expect(connectionStore.get().networkMode).toBe("auto");
 
     hydrateApplicationState(environment({}, { desk: false }));
     expect(preferencesStore.get().termFontPx).toBe(12);
@@ -156,13 +150,11 @@ describe("boot hydration", () => {
       "pairfob:termFit": "sideways",
       "pairfob:listGroup": "[]",
       "pairfob:defaultTermMode": "turbo",
-      "pairfob:networkMode": "carrier-pigeon",
     }));
     expect(preferencesStore.get().termFontPx).toBe(12);
     expect(preferencesStore.get().termCols).toBe(80);
     expect(preferencesStore.get().termFit).toBe("pan");
     expect(preferencesStore.get().listGroup).toBe("flat");
     expect(preferencesStore.get().defaultTermMode).toBe("auto");
-    expect(connectionStore.get().networkMode).toBe("auto");
   });
 });

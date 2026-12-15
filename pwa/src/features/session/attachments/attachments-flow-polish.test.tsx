@@ -5,7 +5,7 @@ import { closeTestDialogs } from "../../../../test-support/close-dialogs";
 import { setLang } from "../../../lib/i18n";
 import { NO_OPERATION_CAPABILITIES } from "../../../lib/operations";
 import type { LiveSession, PairResult } from "../../../lib/protocol/client";
-import { setPhase, setSessionTransport, setTransportSwitching, applyOriginConfig, setNetworkMode } from "../../connection/connection-store";
+import { setPhase, applyOriginConfig } from "../../connection/connection-store";
 import { attachLiveSession, setCredential } from "../../computers/catalog-store";
 import { applyCapabilities } from "../../operations/capabilities-store";
 import { selectPane } from "../session-store";
@@ -26,20 +26,18 @@ function deferred() { let resolve!: () => void; const promise = new Promise<void
 async function pump() { for (let i = 0; i < 40; i++) await Promise.resolve(); }
 let session: LiveSession;
 let port: AttachmentTransferPort;
-let uploads: File[], prepared: string[], inspections: number, switches: number;
-let switchAction: () => Promise<void>;
+let uploads: File[], prepared: string[], inspections: number;
+let sessionUp = true;
 
 beforeEach(async () => {
   gates = [];
   await resetBoardTestDOM(); setLang("en");
   resetAttachmentRecovery(); resetAttachmentQueues();
-  setPhase("live"); selectPane("p1"); setSessionTransport("p2p"); setTransportSwitching(false);
-  applyOriginConfig({ protocol: 2, p2p: true }); setNetworkMode("relay");
+  setPhase("live"); selectPane("p1");
+  applyOriginConfig({ protocol: 2 });
   setCredential({ daemonId: scope.daemonId } as PairResult);
-  switches = 0;
-  switchAction = async () => { setSessionTransport("p2p"); };
-  session = { isConnected: () => true, isChecking: () => false,
-    switchTransport: async () => { switches++; await switchAction(); } } as unknown as LiveSession;
+  sessionUp = true;
+  session = { isConnected: () => sessionUp, isChecking: () => false } as unknown as LiveSession;
   attachLiveSession(session);
   applyCapabilities({ ...NO_OPERATION_CAPABILITIES, upload_file: true }, []);
   setThumbnailPreparer(async () => null);
@@ -59,40 +57,41 @@ afterEach(async () => {
   closeTestDialogs(); resetAttachmentRecovery(); resetAttachmentQueues(); gates.forEach(resolve => resolve());
   await settleTransferQueue(); setImagePreparer(null); setThumbnailPreparer(null);
   setAttachmentTransferPort(null); attachLiveSession(null); setCredential(null);
-  setTransportSwitching(false);
+
 });
 
 // The controller itself never auto-starts; the tray's auto-start (see
-// attachment-tray.test.tsx) is what reacts to P2P returning.
-test("Relay queue does no compression or upload and P2P restoration never auto-starts it", async () => {
+// attachment-tray.test.tsx) is what reacts to the session returning.
+test("a queue without a session does no compression or upload and the session returning never auto-starts it", async () => {
   const [id] = adoptIncoming(key, scope, [file("a.jpg", true)]);
-  setSessionTransport("relay"); startUpload(scope, id); await settleTransferQueue();
+sessionUp = false; startUpload(scope, id); await settleTransferQueue();
   expect(prepared).toEqual([]); expect(uploads).toEqual([]);
-  expect(row(id)).toMatchObject({ status: "queued", scheduled: false, transferPhase: "waiting-p2p" });
-  setSessionTransport("p2p"); await pump(); expect(uploads).toEqual([]);
-  startUpload(scope, id); await settleTransferQueue();
+  expect(row(id)).toMatchObject({ status: "queued", scheduled: false, transferPhase: "queued" });
+  await pump(); expect(uploads).toEqual([]);
+  sessionUp = true; startUpload(scope, id); await settleTransferQueue();
   expect(prepared).toEqual(["a.jpg"]); expect(uploads).toHaveLength(1);
 });
 
-test("one-ahead prepared image is reused; a third image never prepares after P2P loss", async () => {
+test("one-ahead prepared image is reused; a third image never prepares after the session is lost", async () => {
   const ids = adoptIncoming(key, scope, [file("a.jpg", true), file("b.jpg", true), file("c.jpg", true)]);
   const gate = deferred(), entered = deferred(); const upload = port.upload;
   port.upload = async (...args) => { entered.resolve(); await gate.promise; return upload(...args); };
   await startAllQueued(scope); await entered.promise; await pump();
   expect(prepared).toEqual(["a.jpg", "b.jpg"]);
   const cached = runtimePreparedImage(key, ids[1]); expect(cached).toBeTruthy();
-  await act(async () => { setSessionTransport("relay"); gate.resolve(); await settleTransferQueue(); });
+  await act(async () => { sessionUp = false; gate.resolve(); await settleTransferQueue(); });
   expect(uploads).toHaveLength(1); expect(prepared).toEqual(["a.jpg", "b.jpg"]);
-  expect(row(ids[1]).transferPhase).toBe("waiting-p2p"); expect(row(ids[2]).transferPhase).toBe("waiting-p2p");
-  setSessionTransport("p2p"); await pump(); expect(uploads).toHaveLength(1);
+  expect(row(ids[1]).transferPhase).toBe("queued"); expect(row(ids[2]).transferPhase).toBe("queued");
+  await pump(); expect(uploads).toHaveLength(1);
+  sessionUp = true;
   await startAllQueued(scope); await settleTransferQueue();
   expect(prepared).toEqual(["a.jpg", "b.jpg", "c.jpg"]); expect(uploads).toHaveLength(3);
 });
 
-test("read-only status works on Relay and never resumes", async () => {
+test("read-only status works without upload readiness and never resumes", async () => {
   const f = file("a.bin"); const [id] = adoptIncoming(key, scope, [f]);
   setRuntimeCheckpoint(key, id, checkpoint(f)); patchItem(key, id, { status: "error", recoverable: true });
-  setSessionTransport("relay");
+
   await act(async () => { await checkUpload(scope, id); await settleTransferQueue(); });
   expect(inspections).toBe(1); expect(uploads).toHaveLength(0);
   expect(row(id)).toMatchObject({ status: "error", recoverable: true, acknowledged: 1 });
@@ -110,9 +109,9 @@ test("checkpoint persistence has its own phase and cannot send Begin before savi
   const [id] = adoptIncoming(key, scope, [file("a.bin")]);
   await act(async () => { startUpload(scope, id); await entered.promise; });
   expect(row(id).transferPhase).toBe("persisting"); expect(begins).toBe(0);
-  await act(async () => { setSessionTransport("relay"); gate.resolve(); await settleTransferQueue(); });
+  await act(async () => { sessionUp = false; gate.resolve(); await settleTransferQueue(); });
   expect(begins).toBe(0); expect(runtimeCheckpoint(key, id)).toBeNull();
-  expect(row(id).transferPhase).toBe("waiting-p2p");
+  expect(row(id).transferPhase).toBe("queued");
   expect(row(id).stageTimings?.persistence).toBeGreaterThanOrEqual(0);
 });
 
@@ -120,7 +119,7 @@ test("a failed read-only status check does not claim the user cancelled", async 
   const f = file("a.bin"); const [id] = adoptIncoming(key, scope, [f]);
   setRuntimeCheckpoint(key, id, checkpoint(f)); patchItem(key, id, { status: "error", recoverable: true, acknowledged: 1 });
   port.inspect = async () => { throw Error("unavailable"); };
-  setSessionTransport("relay");
+
   await act(async () => { await checkUpload(scope, id); await settleTransferQueue(); });
   expect(row(id)).toMatchObject({ acknowledged: 1, recoverable: true, cancelIntent: false });
   expect(row(id).errorText).toContain("Could not check upload status");

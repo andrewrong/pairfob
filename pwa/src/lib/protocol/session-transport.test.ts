@@ -1,8 +1,6 @@
 import { connectionDiagnostics } from "./connection-diagnostics";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { Direction, DIR_C, DIR_S } from "./aead.ts";
-import { DataFrameChannel } from "./data-channel.ts";
-import { DirectFrameAssembler } from "./direct-frame.ts";
 import { decode, Typ, type Frame } from "./envelope.ts";
 import { ProtocolError } from "./errors.ts";
 import type { FrameChannel, FrameChannelKind } from "./frame-channel.ts";
@@ -19,7 +17,7 @@ class MockChannel implements FrameChannel {
   handler: ((frame: Frame) => void) | null = null;
   private readonly closeHandlers = new Set<(error: ProtocolError) => void>();
 
-  constructor(kind: FrameChannelKind = "p2p") {
+  constructor(kind: FrameChannelKind = "relay") {
     this.kind = kind;
   }
 
@@ -66,49 +64,6 @@ class MockChannel implements FrameChannel {
   }
 }
 
-class FakeTarget {
-  protected listeners = new Map<string, Set<EventListener>>();
-
-  addEventListener(type: string, listener: EventListener): void {
-    const listeners = this.listeners.get(type) ?? new Set<EventListener>();
-    listeners.add(listener);
-    this.listeners.set(type, listeners);
-  }
-
-  removeEventListener(type: string, listener: EventListener): void {
-    this.listeners.get(type)?.delete(listener);
-  }
-
-  emit(type: string): void {
-    for (const listener of this.listeners.get(type) ?? []) listener({ type } as Event);
-  }
-}
-
-class ProbeChannel extends FakeTarget {
-  readyState: RTCDataChannelState = "open";
-  bufferedAmount = 0;
-  binaryType: BinaryType = "arraybuffer";
-  sent: ArrayBuffer[] = [];
-
-  send(data: ArrayBuffer): void {
-    this.sent.push(data.slice(0));
-  }
-
-  close(): void {
-    this.readyState = "closed";
-    this.emit("close");
-  }
-}
-
-class ProbePeer extends FakeTarget {
-  iceConnectionState: RTCIceConnectionState = "connected";
-  connectionState: RTCPeerConnectionState = "connected";
-  close(): void {
-    this.connectionState = "closed";
-    this.iceConnectionState = "closed";
-  }
-}
-
 function keys(): { c2s: Direction; s2c: Direction; route: Uint8Array } {
   const key = new Uint8Array(32).fill(7);
   return {
@@ -129,7 +84,7 @@ describe("SessionTransport post-seal send failure", () => {
     const transport = openTransport(channel, c2s, s2c, route);
     const disconnects: string[] = [];
     transport.onDisconnect((error) => disconnects.push(error.code));
-    channel.failFwd = new ProtocolError("backpressure", "P2P 发送队列已满");
+    channel.failFwd = new ProtocolError("backpressure", "发送队列已满");
 
     const error = await transport.rpc("Snapshot", {}).catch((caught) => caught);
     expect(error).toBeInstanceOf(ProtocolError);
@@ -157,7 +112,7 @@ describe("SessionTransport post-seal send failure", () => {
     expect(channel.fwd()).toHaveLength(1);
     expect(c2s.seq).toBe(1n);
 
-    channel.failFwd = new ProtocolError("backpressure", "P2P 发送队列已满");
+    channel.failFwd = new ProtocolError("backpressure", "发送队列已满");
     const second = await trackMutationDelivery((markSent) => transport.rpc("SendText", { pane_id: "w0:p1", text: "y" }, 8_000, markSent)).catch((caught) => caught);
     expect(second).toBeInstanceOf(ProtocolError);
     expect((second as ProtocolError).code).toBe("backpressure");
@@ -180,7 +135,7 @@ describe("SessionTransport post-seal send failure", () => {
     const ping = inbound.seal(route, new TextEncoder().encode(JSON.stringify({
       v: 1, id: "ping_1", op: "Ping", params: { t_ms: 7 },
     })));
-    channel.failFwd = new ProtocolError("backpressure", "P2P 发送队列已满");
+    channel.failFwd = new ProtocolError("backpressure", "发送队列已满");
     channel.deliver({ version: 1, typ: Typ.FWD, flags: 0, routeId: route, payload: ping });
 
     expect(c2s.seq).toBe(1n);
@@ -195,57 +150,13 @@ describe("SessionTransport post-seal send failure", () => {
 
   test("relay send failure after seal also closes the epoch", async () => {
     const { c2s, s2c, route } = keys();
-    const channel = new MockChannel("relay");
+    const channel = new MockChannel();
     const transport = openTransport(channel, c2s, s2c, route);
     channel.failFwd = new ProtocolError("disconnected", "连接已断开");
     const error = await transport.rpc("Snapshot", {}).catch((caught) => caught);
     expect((error as ProtocolError).code).toBe("disconnected");
     expect(channel.closed?.code).toBe(1011);
     expect(c2s.seq).toBe(1n);
-    transport.close();
-  });
-});
-
-describe("DataFrameChannel queue-full through SessionTransport", () => {
-  test("a full 2 MiB buffer fails the epoch; draining it cannot reuse the gapped sender", async () => {
-    const peer = new ProbePeer();
-    const rtc = new ProbeChannel();
-    const adapter = new DataFrameChannel(rtc as unknown as RTCDataChannel, peer as unknown as RTCPeerConnection);
-    const key = new Uint8Array(32).fill(7);
-    const route = new Uint8Array(16).fill(3);
-    const sender = new Direction(key, DIR_C);
-    const receiver = new Direction(key, DIR_C);
-    const transport = new SessionTransport(adapter, route, sender, new Direction(key, DIR_S), () => {});
-    const disconnects: string[] = [];
-    transport.onDisconnect((error) => disconnects.push(error.code));
-    rtc.sent = [];
-    rtc.bufferedAmount = 2 * 1024 * 1024;
-
-    const rejected = await transport.rpc("Snapshot", {}).catch((caught) => caught as ProtocolError);
-    expect(rejected).toBeInstanceOf(ProtocolError);
-    expect(["backpressure", "disconnected"]).toContain(rejected.code);
-    expect(sender.seq).toBe(1n);
-    expect(rtc.readyState).toBe("closed");
-    expect(disconnects).toContain("disconnected");
-
-    rtc.bufferedAmount = 0;
-    const pending = transport.rpc("Ping", { t_ms: 1 }).catch((caught) => (caught as ProtocolError).code);
-    const assembler = new DirectFrameAssembler();
-    let nextMessageError = "";
-    for (const bytes of rtc.sent) {
-      const joined = assembler.push(new Uint8Array(bytes));
-      if (!joined) continue;
-      const frame = decode(joined);
-      if (frame.typ !== Typ.FWD) continue;
-      try {
-        receiver.open(route, frame.payload);
-      } catch (error) {
-        nextMessageError = (error as Error).message;
-      }
-    }
-    expect(await pending).toBe("disconnected");
-    expect(nextMessageError).toBe("");
-    expect(sender.seq).toBe(1n);
     transport.close();
   });
 });
