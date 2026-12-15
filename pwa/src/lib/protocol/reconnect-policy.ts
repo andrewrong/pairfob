@@ -1,5 +1,5 @@
 export const RECONNECT_BASE_MS = 500;
-export const RECONNECT_MAX_MS = 15_000;
+export const RECONNECT_MAX_MS = 5_000;
 
 /** Bounded jitter prevents every suspended phone from reconnecting together. */
 export function reconnectDelay(attempt: number, random = Math.random): number {

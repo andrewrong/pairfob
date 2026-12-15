@@ -248,7 +248,7 @@ test("the install link opens the install help with the command", async () => {
   await act(async () => appRoot().querySelector<HTMLButtonElement>(".connect-install")!.click());
   const help = document.querySelector<HTMLDialogElement>("dialog.help");
   expect(help?.querySelector(".modal-title")?.textContent).toBe(t("connect.installTitle"));
-  expect(help?.querySelector("code")?.textContent).toBe("curl -fsSL https://pairfob.com/install.sh | sh");
+  expect(help?.querySelector("code")?.textContent).toBe("pairfob pair");
   await act(async () => help!.querySelector<HTMLButtonElement>(".help-close")!.click());
 });
 
