@@ -64,13 +64,14 @@ func (e *Engine) rpcTranscribeAudio(s *sess, id string, params []byte) {
 		sleep = time.Sleep
 	}
 	requestID := newRequestID()
+	ids := e.newTranscribeIDs()
 	reqStart := time.Now()
-	text, status, err := transcribeFile(context.Background(), base, transcribeAPIKey(), path, requestID, sleep)
+	text, status, err := transcribeFile(context.Background(), base, transcribeAPIKey(), path, requestID, ids.traceparent(), sleep)
 	reqEnd := time.Now()
 	_ = os.Remove(path) // only the text is kept; delete before replying
 	e.exportTranscribeTrace(transcribeTrace{
 		timing: p.ClientTiming, started: started, reqStart: reqStart, reqEnd: reqEnd,
-		requestID: requestID, status: status, bytes: size, mime: mime,
+		requestID: requestID, ids: ids, status: status, bytes: size, mime: mime,
 		chars: utf8.RuneCountInString(text), err: err,
 	})
 	switch {

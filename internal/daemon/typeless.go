@@ -77,7 +77,7 @@ func envFileValue(content, name string) string {
 // text. Errors never include the API key.
 // requestID goes out as X-Request-Id; status is the last HTTP status seen (0
 // when no response arrived).
-func transcribeFile(ctx context.Context, base, key, path, requestID string, sleep func(time.Duration)) (text string, status int, err error) {
+func transcribeFile(ctx context.Context, base, key, path, requestID, traceparent string, sleep func(time.Duration)) (text string, status int, err error) {
 	body, contentType, err := transcribeForm(path)
 	if err != nil {
 		return "", 0, fmt.Errorf("%w: read recording", errTranscribeFailed)
@@ -86,7 +86,7 @@ func transcribeFile(ctx context.Context, base, key, path, requestID string, slee
 	backoff := [...]time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 8 * time.Second}
 	client := &http.Client{Timeout: transcribeTimeout}
 	for attempt := 0; ; attempt++ {
-		text, status, busy, err := transcribeOnce(ctx, client, base+transcribePath, key, requestID, contentType, body)
+		text, status, busy, err := transcribeOnce(ctx, client, base+transcribePath, key, requestID, traceparent, contentType, body)
 		if !busy {
 			return text, status, err
 		}
@@ -120,13 +120,16 @@ func transcribeForm(path string) ([]byte, string, error) {
 	return buf.Bytes(), w.FormDataContentType(), nil
 }
 
-func transcribeOnce(ctx context.Context, client *http.Client, url, key, requestID, contentType string, body []byte) (text string, status int, busy bool, err error) {
+func transcribeOnce(ctx context.Context, client *http.Client, url, key, requestID, traceparent, contentType string, body []byte) (text string, status int, busy bool, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return "", 0, false, errTranscribeUnavailable
 	}
 	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("X-Request-Id", requestID)
+	if traceparent != "" {
+		req.Header.Set("traceparent", traceparent)
+	}
 	if key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}

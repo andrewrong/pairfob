@@ -303,3 +303,52 @@ func TestTranscribeClientTimingOptional(t *testing.T) {
 		t.Fatal("record_ms above 600000 must be rejected")
 	}
 }
+
+func captureTraceparent(t *testing.T) *[]string {
+	t.Helper()
+	got := new([]string)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		*got = append(*got, r.Header.Get("traceparent"))
+		_, _ = w.Write([]byte(`{"text":"tp"}`))
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("PAIRFOB_TRANSCRIBE_URL", srv.URL)
+	return got
+}
+
+// covers: A1
+func TestTranscribeTraceparent(t *testing.T) {
+	transcribeEnv(t)
+	seen := captureTraceparent(t)
+	sink := newOTLPSink(t)
+	_, _, _, client := uploadFixture(t)
+	uuid, _ := uploadAudio(t, client, 40, "audio/webm", []byte("audio"))
+	if _, err := transcribeTimed(client, uuid, nil); err != nil {
+		t.Fatal(err)
+	}
+	got := decodeExport(t, sink.next(t))
+	req := got.spans["typeless.request"]
+	want := "00-" + req.trace + "-" + req.id + "-01"
+	if len(*seen) != 1 || (*seen)[0] != want {
+		t.Fatalf("traceparent = %v, want %q", *seen, want)
+	}
+	if len(req.trace) != 32 || len(req.id) != 16 {
+		t.Fatalf("bad ids %q %q", req.trace, req.id)
+	}
+}
+
+// covers: A2
+func TestTranscribeNoTraceparentWhenDisabled(t *testing.T) {
+	transcribeEnv(t)
+	t.Setenv("PAIRFOB_OTLP_TRACES_ENDPOINT", "")
+	seen := captureTraceparent(t)
+	_, _, _, client := uploadFixture(t)
+	uuid, _ := uploadAudio(t, client, 41, "audio/webm", []byte("audio"))
+	out, err := transcribeTimed(client, uuid, nil)
+	if err != nil || out["text"] != "tp" {
+		t.Fatalf("out=%v err=%v", out, err)
+	}
+	if len(*seen) != 1 || (*seen)[0] != "" {
+		t.Fatalf("traceparent = %v, want none", *seen)
+	}
+}

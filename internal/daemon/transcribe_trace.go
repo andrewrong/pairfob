@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"encoding/hex"
 	"errors"
 	"time"
 )
@@ -11,6 +12,7 @@ type transcribeTrace struct {
 	timing                    *clientTiming
 	started, reqStart, reqEnd time.Time
 	requestID                 string
+	ids                       transcribeIDs
 	status                    int
 	bytes                     int64
 	mime                      string
@@ -31,6 +33,28 @@ func errorKind(err error) string {
 	}
 }
 
+// transcribeIDs are the span ids fixed before the request goes out, so the
+// traceparent header matches the exported typeless.request span. The zero
+// value means trace export is off.
+type transcribeIDs struct {
+	trace, root, req []byte
+}
+
+func (e *Engine) newTranscribeIDs() transcribeIDs {
+	e.otlpOnce.Do(func() { e.otlp = newOTLPExporter() })
+	if e.otlp == nil {
+		return transcribeIDs{}
+	}
+	return transcribeIDs{trace: randomBytes(16), root: randomBytes(8), req: randomBytes(8)}
+}
+
+func (i transcribeIDs) traceparent() string {
+	if i.trace == nil {
+		return ""
+	}
+	return "00-" + hex.EncodeToString(i.trace) + "-" + hex.EncodeToString(i.req) + "-01"
+}
+
 func (e *Engine) exportTranscribeTrace(tr transcribeTrace) {
 	e.otlpOnce.Do(func() { e.otlp = newOTLPExporter() })
 	if e.otlp == nil {
@@ -40,9 +64,8 @@ func (e *Engine) exportTranscribeTrace(tr transcribeTrace) {
 }
 
 func buildTranscribeSpans(tr transcribeTrace, end time.Time) []otlpSpan {
-	trace := randomBytes(16)
 	root := otlpSpan{
-		traceID: trace, spanID: randomBytes(8), name: "voice.transcribe",
+		traceID: tr.ids.trace, spanID: tr.ids.root, name: "voice.transcribe",
 		startNs: uint64(tr.started.UnixNano()), endNs: uint64(end.UnixNano()),
 		failed: tr.err != nil,
 		attrs: []otlpAttr{
@@ -67,6 +90,7 @@ func buildTranscribeSpans(tr transcribeTrace, end time.Time) []otlpSpan {
 	req := childSpan(root, "typeless.request", tr.reqStart, tr.reqEnd, []otlpAttr{
 		intAttr("http.status_code", int64(tr.status)), strAttr("request.id", tr.requestID),
 	})
+	req.spanID = tr.ids.req
 	req.failed = tr.err != nil
 	return append(spans, req)
 }
