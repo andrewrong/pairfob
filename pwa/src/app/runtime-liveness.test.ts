@@ -101,7 +101,7 @@ describe("herdStatus verdict copy", () => {
     applyRuntimeIdentity({ herdHost: "", runtimeKind: "" });
     const status = herdStatus();
     expect(status.tone).toBe("warn");
-    expect(status.text).toBe("无法确认 Herdr · 正在重试");
+    expect(status.text).toBe("读不到电脑状态 · 正在重试");
     expect(status.text).not.toBe("已连接");
     expect(herdLiveness()).toBe("unverifiable");
   });
@@ -189,6 +189,17 @@ describe("home list while unverifiable", () => {
     renderHome();
     // The status the reader already looks at also says what a tap does.
     expect(appRoot().querySelector(".host-title-line")?.textContent).toBe(t("host.unverifiedLine"));
+  });
+
+  // covers: A3
+  test("unverifiable status line does not blame Herdr in either language", () => {
+    for (const lang of ["zh", "en"] as const) {
+      setLang(lang);
+      expect(t("host.unverifiedLine")).not.toContain("Herdr");
+      expect(t("chrome.unverifiable")).not.toContain("Herdr");
+    }
+    setLang("zh");
+    expect(t("host.unverifiedLine")).toContain("读不到电脑状态");
   });
 
   test("live home shows fresh statuses and no stale banner", () => {

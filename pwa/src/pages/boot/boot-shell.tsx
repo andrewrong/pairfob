@@ -32,7 +32,7 @@ function BootFrame({ reading }: { reading: boolean }) {
   const name = current ? computerTitle(current) : "";
   const slow = useSlowConnect(!reading);
   const line = reading ? t("boot.reading")
-    : slow ? t(slow.hop === "relay" ? "slow.lineRelay" : "slow.lineComputer", { n: String(slow.seconds) })
+    : slow ? t("slow.lineComputer", { n: String(slow.seconds) })
     : t("boot.connectingLine");
   return (
     <div className="page herd-page boot-shell">
@@ -80,7 +80,7 @@ function SlowPanel({ pair, name, hop, seconds }: { pair: PairResult; name: strin
       relay={relay ? node("wait", t("path.relayWait", { n: String(seconds) })) : node("ok", t("path.relayOk"))}
       link2={relay ? "idle" : "wait"}
       computer={relay ? node("idle", t("path.idle")) : node("wait", t("path.waitingSeconds", { n: String(seconds) }))}>
-      <p className="conn-path-note">{relay ? t("slow.noteRelay") : t("slow.noteComputer")}</p>
+      <p className="conn-path-note">{t("slow.noteComputer")}</p>
       <div className="conn-path-actions">
         {/* A newer attempt supersedes the one in flight; nothing is replayed. */}
         <Button className="text-link" onClick={() => void resumeComputer(pair)}>{t("slow.reconnect")}</Button>

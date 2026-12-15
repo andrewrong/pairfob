@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { t } from "../../lib/i18n";
 
 /**
- * The real route a session takes — this phone → pairfob.com → the computer —
+ * The real route a session takes — this phone → Tailscale → the computer —
  * with the stuck or broken hop marked. It says where the problem is, which
  * decides what the reader can do about it.
  */
@@ -25,7 +25,7 @@ export function ConnectionPathCard({ host, phone, link1, relay, link2, computer,
       <div className="conn-path" role="img" aria-label={label}>
         <Node node={phone} icon={<Smartphone size={20} />} name={t("path.phone")} />
         <span className={`conn-link is-${link1}`} aria-hidden="true" />
-        <Node node={relay} icon={<Globe size={20} />} name="pairfob.com" />
+        <Node node={relay} icon={<Globe size={20} />} name="Tailscale" />
         <span className={`conn-link is-${link2}`} aria-hidden="true" />
         <Node node={computer} icon={<Monitor size={20} />} name={host} />
       </div>

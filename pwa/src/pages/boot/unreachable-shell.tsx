@@ -51,7 +51,7 @@ export function UnreachableShell({ retrying = false }: { retrying?: boolean }) {
   const name = pair ? computerTitle(pair) : t("boot.computer");
   const hop = unreachableHop(connectFailure()) ?? "computer";
   const relay = hop === "relay";
-  const line = relay ? t("unreach.lineRelay") : t("unreach.lineComputer", { when: formatDeviceAge(pair?.lastSeen) });
+  const line = t("unreach.lineComputer", { when: formatDeviceAge(pair?.lastSeen) });
   const [left, setLeft] = useState(AUTO_RETRY_S);
   // Count down while idle; the retry itself runs from an effect, never from a
   // state updater (which React may call twice).
@@ -66,16 +66,13 @@ export function UnreachableShell({ retrying = false }: { retrying?: boolean }) {
   }, [left, retrying]);
   const node = (state: "ok" | "fail" | "idle", note: string) => ({ state, note });
   const failNote = retrying ? t("path.retrying") : relay ? t("path.unreachable") : t("path.offline");
-  const steps = relay
-    ? [
-        { title: t("unreach.network"), detail: t("unreach.networkDetail") },
-        { title: t("unreach.vpn"), detail: t("unreach.vpnDetail") },
-      ]
-    : [
-        { title: t("unreach.wake"), detail: t("unreach.wakeDetail") },
-        { title: t("unreach.status"), command: "pairfob service status" },
-        { title: t("unreach.restart"), command: "pairfob service restart" },
-      ];
+  // Tailscale comes first: away from home, a phone outside the tailnet is the usual cause.
+  const steps = [
+    { title: t("unreach.tailscale"), detail: t("unreach.tailscaleDetail") },
+    { title: t("unreach.wake"), detail: t("unreach.wakeDetail") },
+    { title: t("unreach.status"), command: "pairfob service status" },
+    { title: t("unreach.network"), detail: t("unreach.networkDetail") },
+  ];
   return (
     <div className="page herd-page unreachable-shell">
       <h1 className="sr-only">{t("tabs.sessions")}</h1>
@@ -97,10 +94,10 @@ export function UnreachableShell({ retrying = false }: { retrying?: boolean }) {
         relay={relay ? node("fail", failNote) : node("ok", t("path.relayOk"))}
         link2={relay ? "idle" : "fail"}
         computer={relay ? node("idle", t("path.unknown")) : node("fail", failNote)}>
-        <p className="conn-path-note">{relay ? t("unreach.noteRelay") : t("unreach.noteComputer", { host: name })}</p>
+        <p className="conn-path-note">{t("unreach.noteComputer", { host: name })}</p>
       </ConnectionPathCard>
       <section className="conn-steps" aria-labelledby="conn-steps-title">
-        <h2 id="conn-steps-title" className="herd-empty-recent-label">{relay ? t("unreach.onPhone") : t("unreach.onComputer", { host: name })}</h2>
+        <h2 id="conn-steps-title" className="herd-empty-recent-label">{t("unreach.steps")}</h2>
         <ol className="herd-group-body conn-step-list">
           {steps.map((step, index) => (
             <li key={step.title} className="conn-step">
@@ -112,7 +109,6 @@ export function UnreachableShell({ retrying = false }: { retrying?: boolean }) {
             </li>
           ))}
         </ol>
-        {relay ? <p className="herd-empty-note">{t("unreach.relayNote", { host: name })}</p> : null}
       </section>
       <div className="conn-retry-dock">
         <Button className="btn btn-primary conn-retry" disabled={retrying} onClick={retryUnreachable}>

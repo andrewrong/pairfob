@@ -68,7 +68,7 @@ function usePairingPageOwner(): void {
   }, []);
 }
 
-const INSTALL_COMMAND = "curl -fsSL https://pairfob.com/install.sh | sh";
+const INSTALL_COMMAND = "pairfob pair";
 
 /** "Not installed yet?": the install command and the Herdr plugin route. */
 function showPairfobInstall(): void {

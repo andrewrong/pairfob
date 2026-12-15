@@ -2,10 +2,10 @@ import { connectionDiagnostics, type ConnectionDiagnostic } from "../../lib/prot
 
 /**
  * Where a connection is stuck, read from the stages the protocol already
- * records (`connection-diagnostics`): phone → pairfob.com → the computer.
+ * records (`connection-diagnostics`): phone → Tailscale → the computer.
  *
- * - No `ws_open` yet: the phone has not reached pairfob.com.
- * - `ws_open` (and maybe `route_bound`) but no `session_ready`: pairfob.com
+ * - No `ws_open` yet: the phone has not reached the tailnet.
+ * - `ws_open` (and maybe `route_bound`) but no `session_ready`: the tailnet
  *   is reached and the computer has not answered.
  *
  * The protocol layer only writes these records; this module only reads them,

@@ -86,11 +86,11 @@ describe("the boot frame while connecting", () => {
     expect(node.querySelector(".herd-skeleton.is-still")).toBeNull();
   });
 
-  test("a wait before pairfob.com answers is pinned on that hop", () => {
+  test("a wait before the tailnet answers still reads as waiting on the computer", () => {
     const started = Date.now() - 9_000;
     setConnectionRecordSource(() => [{ event: "connect_start", at: started }]);
     const node = render(createElement(BootShell));
-    expect(line(node)).toBe(t("slow.lineRelay", { n: "9" }));
+    expect(line(node)).toBe(t("slow.lineComputer", { n: "9" }));
   });
 
   test("a retry started from the failure page keeps that page up, spinning", () => {
@@ -118,8 +118,23 @@ describe("the single-computer failure page", () => {
     expect(note()).toContain(t("unreach.autoRetry", { n: "15" }));
     await act(async () => { await pause(1_100); });
     expect(note()).toContain(t("unreach.autoRetry", { n: "14" }));
-    // The steps are the computer-side ones, with their commands.
     expect([...node.querySelectorAll(".conn-step code")].map((code) => code.textContent))
-      .toEqual(["pairfob service status", "pairfob service restart"]);
+      .toEqual(["pairfob service status"]);
+  });
+});
+
+describe("the failure page troubleshooting steps", () => {
+  // covers: A2
+  test.each([["zh", "Tailscale"], ["en", "Tailscale"]] as const)("the first step in %s is the phone's Tailscale", (lang, word) => {
+    setLang(lang);
+    act(() => {
+      setConnectFailure("timeout");
+      setPhase("pick");
+    });
+    const node = render(createElement(UnreachableShell));
+    const first = node.querySelector(".conn-step")?.textContent ?? "";
+    expect(first).toContain(word);
+    expect(node.textContent).not.toContain("pairfob.com");
+    expect(node.textContent).not.toMatch(/VPN/);
   });
 });

@@ -11,6 +11,13 @@ describe("mobile reconnect backoff", () => {
     expect(reconnectDelay(99, () => 1)).toBe(RECONNECT_MAX_MS);
   });
 
+  // covers: A4
+  test("never waits longer than 5 seconds between attempts", () => {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      expect(reconnectDelay(attempt, () => 1)).toBeLessThanOrEqual(5000);
+    }
+  });
+
   test("clamps bad random sources and negative attempts", () => {
     expect(reconnectDelay(-3, () => -10)).toBe(Math.round(RECONNECT_BASE_MS * 0.8));
     expect(reconnectDelay(0, () => 10)).toBe(Math.round(RECONNECT_BASE_MS * 1.2));
