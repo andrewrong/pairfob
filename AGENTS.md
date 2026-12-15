@@ -78,6 +78,7 @@ For code navigation or cross-module changes, start with `docs/code-map.md`.
 | `internal/runtime` | Herdr adapt; Herdr method names must not cross the `Runtime` interface |
 | `internal/envelope` `aeadfwd` `canon` `hkdfk` `spake2plus` `session` | protocol primitives |
 | `pwa/src/lib/protocol` | browser protocol |
+| `pwa/src/features/session/attachments`, `pwa/src/lib/attachment-*` | phone image attachments: compress, sequential V2 upload, in-memory tray (at most 1500 non-test lines) |
 | `pwa/src/lib` | UI pure functions and DOM helpers; `main.ts` only orchestrates |
 | `proto/` | frozen envelope, RPC schema, vectors, PGP words |
 | `scripts/verify.sh` | full gate: runs `verify-go.sh` (format, vet, Go tests including race, script tests) then `verify-web.sh` (PWA tests, typecheck, production build); CI runs the two as parallel jobs |

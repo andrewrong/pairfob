@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { SendAttachmentsState } from "../attachments/attachments-send";
 const { selectPane } = await import("../session-store");
 const { attachmentMessage, cancelSendWait, dismissSendIssue, requestSend, resetSendGate, sendGateSnapshot } = await import("./send-gate");
 
-const state = (patch: Partial<SendAttachmentsState>): SendAttachmentsState => ({
+const state = (patch: Partial<import("./send-gate").SendAttachmentsState>): import("./send-gate").SendAttachmentsState => ({
   readyPaths: [], pending: 0, pendingPercent: 100, blocked: 0, blockedNames: [], waitingSession: false, total: 0, ...patch,
 });
 

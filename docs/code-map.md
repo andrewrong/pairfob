@@ -96,7 +96,8 @@ Tailnet gateway 提供 v2 控制平面；不改变 v1 envelope、SPAKE、HKDF �
 | `lib/pairing-input.ts` | 解读扫码 fragment，包括一次性 ticket 与 tailnet endpoint |
 | `lib/credentials.ts` | 电脑目录凭证；使用 `endpoint_origin`，旧 hosted 凭证会失效 |
 | `features/pairing`、`connection` | 扫码配对、连接和电脑切换 |
-| `pages/`、`features/session` | 页面、实时会话、工作区、附件和布局 |
+| `pages/`、`features/session` | 页面、实时会话、工作区和布局 |
+| `features/session/attachments`、`lib/attachment-*` | 截图附件：只收图片（最多 4 张），`attachment-compress` 缩到长边 1568 的 JPEG，`attachment-upload` 按 WorkspaceUploadBeginV2 → WriteV2（一次一块，128 KiB）→ CommitV2 顺序上传，托盘只存内存，返回路径插入输入框、不自动发送；失败后“重试”从头重传；无续传、无编辑器、无查看器 |
 
 ## 构建、测试和检索
 

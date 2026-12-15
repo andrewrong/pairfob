@@ -156,20 +156,6 @@ function deliverMessage(paths: readonly string[], send: (text: string, enter: bo
   return true;
 }
 
-/**
- * Live input has no send button and its Enter goes straight to the PTY, so
- * attachments are sent the way guided live input sends them: back to 组字
- * first (paths typed live would press Enter at every newline), then through
- * the same wait / blocked checks as the batch field.
- */
-export function sendFullTerminalAttachments(
-  sendCompose: FullTerminalControlsOptions["sendCompose"],
-  repaint: () => void,
-): void {
-  setFullTerminalInputMode(false, sendCompose, repaint);
-  void requestSend((paths) => { deliverMessage(paths, sendCompose); });
-}
-
 export type FullTerminalComposeFeedback = {
   draft: string;
 };

@@ -35,9 +35,6 @@ const OWNERS: Record<string, readonly string[]> = {
   ],
   "features/session/compose-store": ["features/settings/preferences-store"],
   "features/session/chat/trace-store": [],
-  // Per-pane attachment queues. Its only feature-local non-owner dependency is
-  // the read-only pure attachment model (pinned in the import-scope test below).
-  "features/session/attachments/attachments-store": [],
   "features/operations/capabilities-store": [],
   // App-owned coordination domains.
   "app/navigation-store": [],
@@ -62,12 +59,10 @@ const LIB = "lib/";
  * Exact owner -> internal PRIVATE implementation-part edges (M1bis). A part is
  * a single module owned by that store owner (a bounded producer with injected
  * ownership callbacks), NOT a second feature owner and NOT a global feature
- * exemption. Only this one edge is pinned: attachments-store ->
- * attachments-thumbnails. Each part must itself be a graph leaf depending only
+ * exemption. No owner has a part today. Each part must itself be a graph leaf depending only
  * on lib/ or the shared model (asserted in the dedicated test below).
  */
 const INTERNAL_PARTS: Record<string, readonly string[]> = {
-  "features/session/attachments/attachments-store": ["features/session/attachments/attachments-thumbnails"],
 };
 
 function deps(id: string): string[] {
@@ -88,7 +83,7 @@ function reactSpecs(id: string): string[] {
 
 describe("domain owner manifest", () => {
   test("every declared owner exists and is one exact module", () => {
-    expect(OWNER_IDS).toHaveLength(14);
+    expect(OWNER_IDS).toHaveLength(13);
     for (const id of OWNER_IDS) {
       readFileSync(resolve(sourceRoot, `${id}.ts`)); // a renamed owner must fail
       expect(id).toMatch(/-(store)$|^app\/(navigation|notices)-store$/);
@@ -107,7 +102,6 @@ describe("domain owner manifest", () => {
     // Feature-local pure models, each pinned to its owning domain.
     const PURE_FEATURE_MODELS: Record<string, string> = {
       "features/settings/preferences-store": "features/settings/quick-command-model",
-      "features/session/attachments/attachments-store": "features/session/attachments/attach-model",
     };
     for (const id of OWNER_IDS) {
       const isAppOwner = id.startsWith("app/");
@@ -151,7 +145,6 @@ describe("domain owner manifest", () => {
             dep.startsWith("ui/") ||
             dep.startsWith("pages/") ||
             dep.startsWith("features/screen") ||
-            dep.endsWith("/attachments-controller") ||
             OWNER_IDS.includes(dep);
           expect(banned, `${partId} -> ${dep}`).toBe(false);
           const ok =

@@ -32,7 +32,6 @@ import type { FixtureSession, SessionSource } from "./session";
 import { FIXED_NOW } from "./environment";
 import * as data from "./data";
 import { BUSY_AGENT_KINDS, BUSY_PINNED, busyPaneText, busySnapshot } from "./demo-data";
-import { resetAttachmentFixture, seedAttachmentTray } from "./attachments";
 
 /**
  * Named-domain fixture setup for deterministic QA scenes.
@@ -100,8 +99,6 @@ export const scenes: FixtureScene[] = [
   { name: "guided-wrap", description: "Wrapped terminal text" },
   { name: "guided-select", description: "Native text selection mode" },
   { name: "guided-row", description: "Selected rendered row action bar" },
-  { name: "guided-attachments", description: "Attachment tray: in-body, ready, uploading, failed and restored items" },
-  { name: "guided-attachments-relay", description: "Attachment tray waiting for the computer connection" },
   { name: "chat", description: "Streaming execution trace" },
   { name: "chat-complete", description: "Finished execution with Markdown reply" },
   { name: "chat-draft", description: "Multiline agent prompt draft" },
@@ -169,7 +166,6 @@ export function resetFixtureBaseline(session: FixtureSession): void {
   clearAgentTraceCache();
   clearAllDiffNotes();
   resetComposeDrafts();
-  resetAttachmentFixture();
 
   // Connection / navigation baseline.
   applyOriginConfig({ protocol: 2 });
@@ -346,11 +342,6 @@ export async function applyScene(name: string, session: FixtureSession): Promise
     setTermWrap(name === "guided-wrap");
     setTermSelect(name === "guided-select");
     setPaneRow(name === "guided-row" ? 2 : null);
-    if (name.startsWith("guided-attachments")) {
-      const relay = name === "guided-attachments-relay";
-      if (relay) session.setConnected(false);
-      setComposeDraft(seedAttachmentTray(relay ? "waiting" : "ready"));
-    }
   }
   if (name.startsWith("chat") || name === "desktop-chat") {
     chatPane();

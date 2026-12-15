@@ -1,7 +1,7 @@
 import { ProtocolError } from "../../../lib/protocol/errors";
 import { liveSession } from "../../computers/catalog-store";
-import type { AttachmentScope } from "../attachments/attach-model";
-import { currentAttachmentScope, transferPort } from "../attachments/attachments-context";
+import { uploadFile } from "../../../lib/attachment-upload";
+import { currentAttachmentScope, type AttachmentScope } from "../attachments/attachments-context";
 import { createVoiceController, type RecorderLike, type VoiceController, type VoiceDeps } from "./voice-controller";
 import { insertAtCaret } from "./voice-insert";
 
@@ -41,10 +41,8 @@ function browserDeps(): VoiceDeps {
     async upload(file) {
       const session = liveSession();
       if (!scope || !session) throw new ProtocolError("disconnected", "连接已断开");
-      // The attachment transfer, but never the tray: a recording is not an attachment.
-      const state = await (await transferPort()).upload(session, scope.paneId, file);
-      if (state.state !== "committed") throw new ProtocolError("conflict", "录音上传未完成");
-      return state.upload_id;
+      // The same sequential upload as images, but never the tray: a recording is not an attachment.
+      return (await uploadFile(session, scope.paneId, file)).upload_id;
     },
     async transcribe(uploadId, timing) {
       const session = liveSession();
