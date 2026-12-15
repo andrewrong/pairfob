@@ -176,7 +176,7 @@ function assertPaneRoot(expectedPane: string): void {
 }
 
 test("every QA scene id + untitled built", () => {
-  expect(scenes.length).toBe(73);
+  expect(scenes.length).toBe(70);
   const seen = new Set<string>();
   for (const scene of scenes) {
     expect(seen.has(scene.name)).toBeFalse();
@@ -240,7 +240,7 @@ test("every scene renders through the App or its terminal shell fixture", async 
   }
   expect(failures).toEqual([]);
   expect(shellRendered).toEqual(["terminal-loading", "terminal-error"]);
-  expect(appRendered).toHaveLength(71);
+  expect(appRendered).toHaveLength(68);
   expect(appRendered.length + shellRendered.length).toBe(scenes.length);
 }, 180_000);
 
@@ -297,8 +297,8 @@ test("language switch re-renders visible copy through the same App", async () =>
     // Visible localized copy, not only the <html lang> attribute.
     const copy = document.body.textContent ?? "";
     // The phone tab bar carries the localized navigation copy.
-    expect(copy).toContain(t("tabs.board"));
-    expect(copy).toContain("Board");
+    expect(copy).toContain(t("tabs.sessions"));
+    expect(copy).toContain("Sessions");
     expect(copy).not.toContain("画板");
   } finally {
     await teardownScene(session, false);
@@ -354,6 +354,6 @@ test("scene names and descriptions are documented for the window.qa surface", ()
   const names = scenes.map((scene) => scene.name);
   expect(names).toContain("terminal-loading");
   expect(names).toContain("terminal-error");
-  expect(names.length).toBe(73);
+  expect(names.length).toBe(70);
   for (const scene of scenes) expect(scene.description).toBeTruthy();
 });
