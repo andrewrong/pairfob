@@ -7,7 +7,7 @@ import { applyOriginConfig, clearNotificationTarget, clearPairingFragment, noteR
 import { setConnectionRecordSource } from "../src/features/connection/connection-path";
 import { applyRuntimeIdentity, resetRuntime, applyDeviceList,
   setDevicesError, beginSettingsRead, setIdentityPending } from "../src/features/connection/runtime-store";
-import { setScreen, setComputersFrom } from "../src/app/navigation-store";
+import { setScreen } from "../src/app/navigation-store";
 import { attachLiveSession, setAddingComputer, setComputers, setCredential, setLastUsedDaemon } from "../src/features/computers/catalog-store";
 import { setPairAwaitingApproval, setPairCodeDraft, setPairFailure, setPairManualOpen, resetPairingInput } from "../src/features/pairing/form-store";
 import { resetDashboard, replaceAgentsFromSnapshot } from "../src/features/dashboard/catalog-store";
@@ -186,7 +186,6 @@ export function resetFixtureBaseline(session: FixtureSession): void {
   setRetryingUnreachable(false);
   setPhase("live");
   setScreen("home");
-  setComputersFrom("home");
 
   // Computers baseline: catalog + credential + the opaque live session handle.
   setComputers(data.computers());
