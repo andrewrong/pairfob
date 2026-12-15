@@ -201,26 +201,6 @@ test("actual API scene reset removes earlier pairing validation state", async ()
   expect(a.snapshot().errors).toEqual([]);
 });
 
-test("actual API scenes restore the historical no-last-used baseline across transitions", async () => {
-  const startNow = FIXED_NOW;
-  // The real catalog setCredential remembers the seeded daemon as last used;
-  // the fixture restores the plain-state baseline, so the picker first row keeps
-  // the generic device.lastUsed meta and never a 上次使用 (computers.lastUsed) mark.
-  const metaText = () => [...document.querySelectorAll<HTMLElement>(".computer-row .switch-meta")].map((el) => el.textContent ?? "");
-  const a = await start("computers-one");
-  expect(credential()).toBeNull();
-  expect(lastUsedDaemon()).toBeNull();
-  expect(metaText()).toEqual([t("device.lastUsed", { when: formatDeviceAge(startNow - 60000) })]);
-  // Across a scene transition the baseline is re-established identically.
-  await scene("computers-many");
-  expect(lastUsedDaemon()).toBeNull();
-  const metas = metaText();
-  expect(metas).toHaveLength(3);
-  const markerPrefix = t("computers.lastUsed", { when: "" }).slice(0, t("computers.lastUsed", { when: "" }).indexOf("{when}"));
-  for (const meta of metas) expect(meta.startsWith(markerPrefix)).toBeFalse();
-  expect(metas[0]).toBe(t("device.lastUsed", { when: formatDeviceAge(startNow - 60000) }));
-});
-
 test("actual API shell to App has one root owner and can unload cleanly", async () => {
   const a = await start("terminal-loading");
   expect(isAppMounted()).toBeFalse();

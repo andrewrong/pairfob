@@ -70,7 +70,6 @@ const actions: HerdActions = {
   toggleGroup: (groupId, groupIds) => calls.push(`toggle:${groupId}:${groupIds.join(",")}`),
   createConversation: () => calls.push("create"),
   openSettings: () => calls.push("settings"),
-  openComputers: () => calls.push("computers"),
   runEmptyAction: (kind) => calls.push(`empty:${kind}`),
   createInDir: (dir) => calls.push(`createIn:${dir}`),
   openHostMenu: () => calls.push("host"),
@@ -253,12 +252,12 @@ describe("herd screen presentation", () => {
   });
 
   test("the desktop rail top bar fires one narrow action per control and follows the model gates", () => {
-    paint(model({ computerCount: 2 }), "rail");
+    paint(model(), "rail");
     act(() => app().querySelector<HTMLButtonElement>(".topbar-create")!.click());
     const links = () => [...app().querySelectorAll<HTMLButtonElement>(".topbar-actions .text-link")];
     act(() => links()[0].click());
-    act(() => links()[1].click());
-    expect(calls).toEqual(["create", "computers", "settings"]);
+    expect(links()).toHaveLength(1);
+    expect(calls).toEqual(["create", "settings"]);
     calls = [];
     paint(model({ createConversation: false, computerCount: 1, operationBusy: true }), "rail");
     expect(app().querySelector(".topbar-create")).toBeNull();

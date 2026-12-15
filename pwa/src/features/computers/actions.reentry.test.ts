@@ -11,8 +11,7 @@ import { clearNotice, disposeNoticeLifecycle } from "../../app/notices-store";
 import { batch } from "../../shared/model/domain-store";
 import type { PairResult } from "../../lib/protocol/client";
 import type { LiveSession } from "../../lib/protocol/session-types";
-import { beginAddComputer, cancelAddComputer, forgetCompletionIsStale, leaveComputers, switchComputer } from "./actions";
-import { computersFlowId } from "./work";
+import { cancelAddComputer, forgetCompletionIsStale } from "./actions";
 
 /**
  * Computers controller reentry ownership. Setup reads and writes named typed
@@ -47,7 +46,7 @@ beforeEach(async () => {
       attachLiveSession(session("a"));
       setAddingComputer(false);
       setPhase("live");
-      setScreen("computers");
+      setScreen("settings");
       // The abort handle and pairing input reset through their named actions.
       resetPairingInput();
     });
@@ -127,33 +126,4 @@ test("forgetCompletionIsStale yields to a later flow even when live and credenti
     flowAtStart: 4,
     flowNow: 5,
   })).toBeTrue();
-});
-
-test("Add, leave and same-computer switch advance the computers flow", async () => {
-  const afterGuard = computersFlowId();
-  setPhase("pairing");
-  beginAddComputer();
-  expect(computersFlowId()).toBe(afterGuard);
-
-  setPhase("live");
-  beginAddComputer();
-  expect(computersFlowId()).toBe(afterGuard + 1);
-  expect(phase()).toBe("connect");
-  // beginAddComputer engages the add flow and publishes it to the domain.
-  expect(addingComputer()).toBeTrue();
-
-  leaveComputers("home");
-  expect(computersFlowId()).toBe(afterGuard + 2);
-  expect(currentScreen()).toBe("home");
-
-  await act(async () => {
-    setAddingComputer(false);
-    setCredential(a);
-    attachLiveSession(session("a"));
-    setPhase("live");
-    setScreen("computers");
-  });
-  await switchComputer(a.daemonId);
-  expect(computersFlowId()).toBe(afterGuard + 3);
-  expect(currentScreen()).toBe("home");
 });

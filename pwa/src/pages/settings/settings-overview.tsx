@@ -1,16 +1,14 @@
-import { openComputers } from "../../features/computers/actions";
 import { LanguageControl } from "../../features/settings/language";
 import { setSettingsSection } from "../../features/settings/settings-section";
 import { t } from "../../lib/i18n";
 import type { TermMode } from "../../lib/terminal-mode";
-import { SetGroup, SetItem, SetNavItem } from "../../shared/ui/primitives";
+import { SetGroup, SetItem } from "../../shared/ui/primitives";
 import { ComputerPanel, type LinkState } from "./computer-panel";
 import { SessionDefaults, TextSizeControl } from "./settings-defaults";
 
 export type SettingsOverviewInput = {
   computerName: string;
   link: LinkState;
-  computerCount: number;
   defaultTermMode: TermMode;
   defaultComposeLive: boolean;
   composeEnterSends: boolean;
@@ -26,10 +24,7 @@ export type SettingsOverviewInput = {
 export function SettingsOverview({ input }: { input: SettingsOverviewInput }) {
   return (
     <>
-      <ComputerPanel name={input.computerName} link={input.link} onOpen={() => setSettingsSection("connection")}>
-        <SetNavItem label={t("settings.switchComputer")} value={t("settings.countUnit", { n: String(input.computerCount) })}
-          onClick={openComputers} />
-      </ComputerPanel>
+      <ComputerPanel name={input.computerName} link={input.link} onOpen={() => setSettingsSection("connection")} />
       <SessionDefaults mode={input.defaultTermMode} live={input.defaultComposeLive} enterSends={input.composeEnterSends} />
       <SetGroup label={t(input.desk ? "set.deviceSection" : "settings.phoneSection")}>
         <SetItem className="language-item" label={t("settings.language")} trailing={<LanguageControl className="set-seg" />} />

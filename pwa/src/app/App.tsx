@@ -4,7 +4,6 @@ import { AgentChatPane } from "../features/session/chat/agent-chat";
 import { SessionPane } from "../features/session/guided/session-pane";
 import { FullTerminalRoute } from "../features/session/full-terminal/full-terminal-route";
 import { BootScreen, BootShell, UnreachableShell } from "../pages/boot";
-import { ComputersScreen } from "../pages/computers/computers-page";
 import { ConnectScreen } from "../pages/connect/connect-page";
 import { HomePage } from "../pages/home";
 import { SettingsScreen } from "../pages/settings/settings-page";
@@ -63,13 +62,11 @@ export function pageFor(layout: ShellLayout, frame: FrameSnapshot): ReactNode {
     case "connect":
       return <ConnectScreen />;
     case "pick":
-      return layout.shell.unreachable ? <UnreachableShell /> : <ComputersScreen />;
+      return <UnreachableShell />;
     case "workspace":
       return <WorkspaceScreen />;
     case "settings":
       return <SettingsScreen />;
-    case "computers":
-      return <ComputersScreen />;
     case "home":
       return <HomePage />;
     case "desk":

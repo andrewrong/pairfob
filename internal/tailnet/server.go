@@ -223,20 +223,7 @@ func (g *Gateway) serveWS(w http.ResponseWriter, r *http.Request) {
 }
 
 func sameTailnetOrigin(raw, own string) bool {
-	if raw == "" {
-		return false
-	}
-	if raw == own {
-		return true
-	}
-	// A PWA hosted by another daemon in this tailnet may retain a multi-computer
-	// catalog. Tailscale still authenticates transport peers, and Pairfob then
-	// authenticates each device through PAKE or DeviceHello.
-	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "http" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.Port() != "18474" || !tailnetIPv4.Contains(net.ParseIP(u.Hostname())) {
-		return false
-	}
-	return true
+	return raw != "" && raw == own
 }
 
 func (g *Gateway) serveClient(c *client) {

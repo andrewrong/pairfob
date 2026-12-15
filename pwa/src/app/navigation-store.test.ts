@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import "../../test-support/boot-dom";
 
-const { computersFrom, currentScreen, goToScreen, leavePaneScreen, navigationStore, setComputersFrom, setScreen } = await import("./navigation-store");
+const { currentScreen, goToScreen, leavePaneScreen, navigationStore, setScreen } = await import("./navigation-store");
 const { resetPaneView, selectPane, sessionStore, setAgentChat, setFullTerminal, setTermSelect, applyPaneRead, setPaneFollow, setPaneUnread, setPaneRow } =
   await import("../features/session/session-store");
 const { adoptPaneCompose, composeStore, setComposeDraft, setComposeFocused, setComposeLive } = await import("../features/session/compose-store");
@@ -11,13 +11,11 @@ const { takeTransition } = await import("./transition");
 
 const restore = {
   screen: currentScreen(),
-  computersFrom: computersFrom(),
 };
 
 afterEach(() => {
   takeTransition();
   setScreen(restore.screen);
-  setComputersFrom(restore.computersFrom);
 });
 
 describe("navigation domain", () => {

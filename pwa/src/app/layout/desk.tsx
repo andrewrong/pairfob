@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { t } from "../../lib/i18n";
-import { ComputersContent } from "../../pages/computers/computers-page";
 import { HomeRail } from "../../pages/home";
 import { SettingsContent } from "../../pages/settings/settings-page";
 import { AppNotice } from "../notice";
@@ -25,7 +24,6 @@ export function DeskShell({ deskPage, children }: { deskPage: DeskPage; children
     <HomeRail />
     <section key={deskPage ?? "main"} className={`main${settings ? " main-settings" : ""}`}>
       {deskPage === "settings" ? <SettingsContent withBack />
-        : deskPage === "computers" ? <ComputersContent withBack />
         : children ?? <>
           <AppNotice />
           <div className="main-empty"><p className="empty-title">{t("desk.pickTitle")}</p>

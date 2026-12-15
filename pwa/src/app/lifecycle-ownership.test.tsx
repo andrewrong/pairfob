@@ -12,7 +12,7 @@ const { followLayoutInputs, getLayout, layoutStore, publishedLayout, refreshPubl
   await import("./layout-store");
 const { batching, flushNotifications } = await import("../shared/model/domain-store");
 const { connectionStore, setNetworkOnline, setPhase } = await import("../features/connection/connection-store");
-const { navigationStore, setScreen, setComputersFrom } = await import("./navigation-store");
+const { navigationStore, setScreen } = await import("./navigation-store");
 const { resetPaneView, selectPane, sessionStore, setAgentChat, setFullTerminal, setTermSelect } = await import("../features/session/session-store");
 const { applyTrace } = await import("../features/session/chat/trace-store");
 const { setComposeDraft } = await import("../features/session/compose-store");
@@ -53,7 +53,6 @@ function resetOwnershipBaseline(): void {
   publishAllDomains();
   setPhase("boot");
   setScreen("home");
-  setComputersFrom("home");
   setCredential(null);
   setComputers([]);
   setAddingComputer(false);

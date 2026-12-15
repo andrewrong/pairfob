@@ -24,7 +24,6 @@ import type { LiveSession } from "../../lib/protocol/session-types";
  */
 
 const { openSettings, leaveSettings } = await import("./actions");
-const { openComputers, leaveComputers } = await import("../computers/actions");
 
 const credential = {
   daemonId: "d_aaaaaaaaaaaaaaaaaaaa", deviceId: "device", label: "test",
@@ -112,22 +111,20 @@ afterEach(async () => {
   });
 });
 
-for (const route of ["settings", "computers"] as const) {
+for (const route of ["settings"] as const) {
   test(`desktop guided draft is preserved across the ${route} round trip`, async () => {
     act(() => setComposeDraft("retain draft A"));
     expect(composeDraft()).toBe("retain draft A");
 
     await act(async () => {
-      if (route === "settings") openSettings();
-      else openComputers();
+      openSettings();
     });
     expect(currentScreen()).toBe(route);
     // Leaving the pane parked the draft instead of dropping it.
     expect(composeDraft()).toBe("retain draft A");
 
     await act(async () => {
-      if (route === "settings") leaveSettings();
-      else leaveComputers("pane");
+      leaveSettings();
     });
     expect(currentScreen()).toBe("pane");
     // The reapplied parked draft is back in the canonical composer.

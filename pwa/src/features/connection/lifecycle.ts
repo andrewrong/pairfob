@@ -308,5 +308,4 @@ export async function handleInactiveTerminal(
   if (!ctx.pool.remove(daemonId, session)) return;
   if (credentialIsBurned(code)) await ctx.ports.deleteCredential(daemonId).catch(() => undefined);
   await reloadComputers(ctx.ports).catch(() => undefined);
-  if (currentScreen() === "computers") ctx.ports.commitView();
 }

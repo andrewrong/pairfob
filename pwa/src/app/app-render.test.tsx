@@ -124,7 +124,7 @@ describe("a stable mounted App composes pages declaratively", () => {
 
     act(() => { setPhase("pick"); commitApp(); });
     expect(shown(".connect-page")).toBeFalse();
-    expect(shown(".computer-list")).toBeTrue();
+    expect(shown(".conn-retry")).toBeTrue();
 
     act(() => { setPhase("boot"); commitApp(); });
     expect(shown(".boot-shell")).toBeTrue();
@@ -272,7 +272,7 @@ describe("mount and unmount cleanup", () => {
     act(() => { unmountApp(); });
     setPhase("pick");
     act(() => { mountApp(); });
-    expect(mounted(".computer-list")).toBeTrue();
+    expect(mounted(".conn-retry")).toBeTrue();
     expect(appRoot().classList.contains("boot-screen")).toBeFalse();
     act(() => { unmountApp(); });
   });

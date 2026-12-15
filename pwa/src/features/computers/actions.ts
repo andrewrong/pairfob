@@ -3,12 +3,8 @@ import {
   computers, currentDaemonId, liveSession, setAddingComputer,
   setComputers, setCredential,
 } from "./catalog-store";
-import type { ComputersRecord } from "./catalog-store";
-import type { SessionRecord } from "../session/session-store";
 import { phase, setPhase } from "../connection/connection-store";
-import type { ConnectionRecord } from "../connection/connection-store";
-import { currentScreen, goToScreen, setComputersFrom, setScreen } from "../../app/navigation-store";
-import type { NavigationRecord } from "../../app/navigation-store";
+import { setScreen } from "../../app/navigation-store";
 import {
   clearPairErrorTarget, pairAbortHandle, setPairCodeDraft, setPairManualOpen,
 } from "../pairing/form-store";
@@ -28,7 +24,6 @@ import {
 import { askConfirm } from "../../shared/ui/overlay/basic-dialogs";
 import { forgetDaemonAttachments } from "../session/attachments/attachments-recovery";
 import { retirePairingWork } from "../pairing/work";
-import type { ComputersBackTarget, ComputersViewInput } from "./model";
 import { advanceComputersFlow, computersFlowId } from "./work";
 
 /**
@@ -53,34 +48,6 @@ function abortPairingInput(): void {
   clearPairErrorTarget();
 }
 
-/** Published snapshots the picker projects; callers subscribe first. */
-export type ComputersPageSnapshots = {
-  connection: DomainView<ConnectionRecord>;
-  computers: DomainView<ComputersRecord, "live">;
-  navigation: DomainView<NavigationRecord>;
-  session: DomainView<SessionRecord>;
-};
-
-/**
- * Live inputs the computers page projects. The values come from the page's
- * subscribed domain snapshots, so a staged composition hold keeps the picker on
- * the same published phase/catalog as its frame; the canonical readers below
- * stay with the click/async handlers.
- */
-export function computersPageInput(withBack: boolean, desk: boolean, snapshots: ComputersPageSnapshots): ComputersViewInput {
-  const { connection, computers: computersSnapshot, navigation, session } = snapshots;
-  return {
-    computers: computersSnapshot.computers,
-    credentialDaemonId: computersSnapshot.credential?.daemonId ?? null,
-    live: connection.phase === "live",
-    lastUsedDaemonId: computersSnapshot.lastUsedDaemonId,
-    computersFrom: navigation.computersFrom,
-    desk,
-    paneId: session.paneId,
-    withBack,
-  };
-}
-
 export async function resumeComputer(pair: PairResult): Promise<void> {
   try {
     await establish(pair);
@@ -90,51 +57,6 @@ export async function resumeComputer(pair: PairResult): Promise<void> {
       error: error instanceof ProtocolError ? error : new ProtocolError("disconnected", t("err.computerConnect")),
     });
   }
-}
-
-export function openComputers(): void {
-  const screen = currentScreen();
-  // Leaving the open pane parks its guided draft first: the return ceremony in
-  // leaveComputers reapplies the parked text, so an entry that skips the park
-  // would come back to an empty field.
-  if (screen === "pane") parkComposeView();
-  if (screen === "settings") setComputersFrom("settings");
-  else if (screen !== "computers") setComputersFrom("home");
-  goToScreen("computers");
-  commitView();
-}
-
-export function leaveComputers(target: ComputersBackTarget): void {
-  advanceComputersFlow();
-  if (target === "pane") {
-    // Returning to the open pane keeps the session-owned draft ceremony the
-    // previous adoptScreen call performed: invalidate the view incarnation,
-    // rebind the live owner and reapply the parked draft.
-    bumpViewIncarnation();
-    goToScreen("pane");
-    bindSessionOwnerFromLive();
-    applyComposeDraft();
-  } else {
-    goToScreen(target);
-  }
-  commitView();
-}
-
-export function beginAddComputer(): void {
-  const current = phase();
-  if (current === "pairing" || current === "resuming") return;
-  advanceComputersFlow();
-  abortPairingInput();
-  // Stop polling before publishing phase/notice. A visible-notice subscriber
-  // can cancel Add synchronously and startPolling; an outer stop after that
-  // would shut the restored owner down.
-  stopPolling();
-  batch(() => {
-    clearPairingFragment();
-    setAddingComputer(true);
-    setPhase("connect");
-    clearNotice();
-  });
 }
 
 export function cancelAddComputer(): void {
@@ -150,7 +72,7 @@ export function cancelAddComputer(): void {
   if (liveSession() !== null) {
     batch(() => {
       setPhase("live");
-      setScreen("computers");
+      setScreen("home");
     });
     startPolling();
     void refreshFromSession();
@@ -160,21 +82,6 @@ export function cancelAddComputer(): void {
     setPhase(computers().length ? "pick" : "connect");
     setScreen("home");
   });
-}
-
-export async function switchComputer(daemonId: string): Promise<void> {
-  const current = phase();
-  if (current === "resuming" || current === "pairing") return;
-  const pair = computers().find(item => item.daemonId === daemonId);
-  if (!pair) return;
-  if (current === "live" && currentDaemonId() === daemonId) {
-    advanceComputersFlow();
-    goToScreen("home");
-    commitView();
-    return;
-  }
-  advanceComputersFlow();
-  await resumeComputer(pair);
 }
 
 /**

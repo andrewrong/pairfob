@@ -72,7 +72,6 @@ function useSlowConnect(active: boolean): { hop: PathHop; seconds: number } | nu
 
 function SlowPanel({ pair, name, hop, seconds }: { pair: PairResult; name: string; hop: PathHop; seconds: number }) {
   const relay = hop === "relay";
-  const others = computers().filter((item) => item.daemonId !== pair.daemonId);
   const node = (state: "ok" | "wait" | "idle", note: string) => ({ state, note });
   return (
     <ConnectionPathCard host={name}
@@ -85,21 +84,7 @@ function SlowPanel({ pair, name, hop, seconds }: { pair: PairResult; name: strin
       <div className="conn-path-actions">
         {/* A newer attempt supersedes the one in flight; nothing is replayed. */}
         <Button className="text-link" onClick={() => void resumeComputer(pair)}>{t("slow.reconnect")}</Button>
-        {others.length ? <>
-          <span aria-hidden="true">·</span>
-          <Button className="text-link" onClick={() => openSwitchSheet(others)}>{t("slow.switch")}</Button>
-        </> : null}
       </div>
     </ConnectionPathCard>
   );
-}
-
-function openSwitchSheet(others: readonly PairResult[]): void {
-  showActionSheet(t("slow.switch"), (modal) => (
-    <>
-      {others.map((pair) => (
-        <MenuChoice key={pair.daemonId} modal={modal} title={computerTitle(pair)} action={() => void resumeComputer(pair)} />
-      ))}
-    </>
-  ));
 }

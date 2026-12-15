@@ -8,7 +8,7 @@ import { registerSessionOwnerPreparer } from "../../app/frame";
 import { registerSessionView } from "../../features/session/register";
 import { setPhase, connectionStore, type Phase } from "../../features/connection/connection-store";
 import { attachLiveSession, computersStore, setComputers, setCredential, setLastUsedDaemon } from "../../features/computers/catalog-store";
-import { currentScreen, computersFrom, navigationStore, setComputersFrom, setScreen, type Screen } from "../../app/navigation-store";
+import { currentScreen, navigationStore, setScreen, type Screen } from "../../app/navigation-store";
 import { openPaneId, selectPane } from "../../features/session/session-store";
 import { applySnapshot, captureDashboardProjection } from "../../features/dashboard/catalog-store";
 import {
@@ -110,7 +110,6 @@ const checkpoint = {
   live: null as unknown as LiveSession | null,
   phase: "boot" as Phase,
   screen: "home" as Screen,
-  computersFrom: "home" as "home" | "settings",
   computers: [] as readonly PairResult[],
 };
 let restoreDashboard: (() => void) | null = null;
@@ -122,7 +121,6 @@ beforeEach(async () => {
   checkpoint.live = computersStore.get().live;
   checkpoint.phase = connectionStore.get().phase;
   checkpoint.screen = navigationStore.get().screen;
-  checkpoint.computersFrom = navigationStore.get().computersFrom;
   checkpoint.computers = computersStore.get().computers;
   restoreDashboard = captureDashboardProjection();
   await resetBoardTestDOM();
@@ -161,7 +159,6 @@ afterEach(async () => {
     attachLiveSession(checkpoint.live);
     setPhase(checkpoint.phase);
     setScreen(checkpoint.screen);
-    setComputersFrom(checkpoint.computersFrom);
     restoreDashboard?.();
     restoreDashboard = null;
     await happy.happyDOM.abort();
@@ -170,21 +167,14 @@ afterEach(async () => {
   await act(async () => { setLangPref("zh"); });
 });
 
-test("one computer row opens the list that both switches and adds, and back returns to settings", async () => {
+test("the settings overview has no computer switch row and no add-computer entry", async () => {
   bootHome();
   await click(t("home.settings"));
   const app = appRoot();
-  // The computer panel leads the overview; the row beneath it switches computers.
   expect(app.querySelector("button.cp-main")).not.toBeNull();
-  expect(app.querySelector(".computer-panel .set-nav .set-item-label")?.textContent).toBe("切换电脑");
+  expect(app.querySelector(".computer-panel .set-nav")).toBeNull();
   expect([...app.querySelectorAll("button")].map((el) => el.textContent)).not.toContain("添加电脑");
-  await click("切换电脑");
-  expect(currentScreen()).toBe("computers");
-  expect(computersFrom()).toBe("settings");
-  expect(Boolean(appRoot().querySelector(".computer-add-item"))).toBe(true);
-  await click("返回");
   expect(currentScreen()).toBe("settings");
-  expect(appRoot().querySelector(".settings-title")?.textContent).toBe("设置");
 });
 
 test("on a phone, the Sessions tab leaves settings for the list even if a pane is remembered", async () => {

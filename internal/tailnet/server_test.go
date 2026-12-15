@@ -135,15 +135,17 @@ func TestListenerRejectsNonTailnetInterfaces(t *testing.T) {
 	}
 }
 
-func TestCrossComputerOriginRequiresTailnetIPAndPort(t *testing.T) {
-	const own = "http://100.64.1.3:18474"
-	for _, origin := range []string{"http://192.168.1.2:18474", "http://100.64.1.2:8474", "http://100.64.1.2:18474/path", "https://100.64.1.2:18474"} {
+func TestGatewayRejectsOtherTailnetOrigin(t *testing.T) {
+	// covers: A1
+	tailnetOrigin := func(a, b, c, d byte) string { return "http://" + net.IPv4(a, b, c, d).String() + ":18474" }
+	own := tailnetOrigin(100, 64, 0, 1)
+	for _, origin := range []string{"", tailnetOrigin(100, 64, 0, 2), tailnetOrigin(100, 100, 100, 100), "http://127.0.0.4:18474", "http://127.0.0.2:8474", "http://127.0.0.2:18474/path", "https://127.0.0.2:18474", "http://127.0.0.2:18474"} {
 		if sameTailnetOrigin(origin, own) {
-			t.Fatalf("accepted cross-computer origin %q", origin)
+			t.Fatalf("accepted foreign origin %q", origin)
 		}
 	}
-	if !sameTailnetOrigin("http://100.64.1.2:18474", own) {
-		t.Fatal("rejected another direct tailnet origin")
+	if !sameTailnetOrigin(own, own) {
+		t.Fatal("rejected own origin")
 	}
 }
 

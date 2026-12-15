@@ -15,7 +15,7 @@ const { isAppMounted, isMounting, mountApp, unmountApp } = await import("./mount
 const { clearShell } = await import("./shell");
 const { setOperationBusy } = await import("../features/operations/capabilities-store");
 const { connectionStore, noteRelayRtt, setNetworkOnline, setPhase } = await import("../features/connection/connection-store");
-const { navigationStore, setComputersFrom, setScreen } = await import("./navigation-store");
+const { navigationStore, setScreen } = await import("./navigation-store");
 const { preferencesStore, listGroupCollapsed } = await import("../features/settings/preferences-store");
 const { hasDirtyDomains, publishAllDomains } = await import("./domain-publication");
 const { applyPaneRead, selectPane, sessionStore, openPaneId, setAgentChat, setFullTerminal, setTermSelect, resetPaneView } = await import("../features/session/session-store");
@@ -60,7 +60,6 @@ function resetLifecycleDomains(): void {
   setTermFontPx(12);
   setListGroup("flat");
   setListGroupCollapsed({});
-  setComputersFrom("home");
   setAddingComputer(false);
   setPhase("boot");
   setScreen("home");
@@ -138,7 +137,7 @@ describe("staged composition publication", () => {
     release();
   });
 
-  test("setScreen then setComputersFrom does not publish navigation before the frame", () => {
+  test("setScreen does not publish navigation before the frame", () => {
     livePaneScene(false);
     publishAllDomains();
     act(() => { mountApp(); });
@@ -147,7 +146,6 @@ describe("staged composition publication", () => {
       seen.push({ screen: navigationStore.get().screen, mode: getAppFrame().layout?.mode });
     });
     setScreen("settings");
-    setComputersFrom("settings");
     expect(seen).toEqual([]);
     act(() => { commitApp(); });
     expect(seen.every((entry) => entry.screen === "settings" && entry.mode === "settings")).toBeTrue();
@@ -370,7 +368,7 @@ describe("stable App navigation", () => {
       setPhase("pick");
       commitApp();
       expect(getAppFrame().layout?.mode).toBe("pick");
-      expect(shown(".computer-list")).toBeTrue();
+      expect(shown(".conn-retry")).toBeTrue();
       expect(shown(".connect-page")).toBeFalse();
     });
   });
