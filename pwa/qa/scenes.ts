@@ -348,6 +348,7 @@ export async function applyScene(name: string, session: FixtureSession): Promise
     setPaneRow(name === "guided-row" ? 2 : null);
     if (name.startsWith("guided-attachments")) {
       const relay = name === "guided-attachments-relay";
+      if (relay) session.setConnected(false);
       setComposeDraft(seedAttachmentTray(relay ? "waiting" : "ready"));
     }
   }
