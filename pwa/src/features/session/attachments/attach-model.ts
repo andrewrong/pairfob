@@ -44,7 +44,7 @@ export type CompressionReason =
 export type AttachmentImageIntent = "photo" | "detail";
 
 /** Live transfer phases a row can report; absent on idle rows. */
-export type AttachmentTransferPhase = "waiting-p2p" | "persisting"
+export type AttachmentTransferPhase = "persisting"
   | "queued"
   | "compressing"
   | "hashing"
@@ -54,7 +54,7 @@ export type AttachmentTransferPhase = "waiting-p2p" | "persisting"
   | "status";
 
 /** Stages surfaced through onStage: transfer phases after queue/compression. */
-export type AttachmentTransferStage = Exclude<AttachmentTransferPhase, "queued" | "compressing" | "waiting-p2p" | "persisting">;
+export type AttachmentTransferStage = Exclude<AttachmentTransferPhase, "queued" | "compressing" | "persisting">;
 
 /** Pane ownership of an attachment queue. Root resolution stays server side. */
 export type AttachmentScope = {
@@ -136,13 +136,6 @@ export type AttachmentItem = {
   transferPhase?: AttachmentTransferPhase;
   /** Elapsed ms per completed stage of the current transfer attempt. */
   stageTimings?: Partial<Record<"persistence" | "compression" | "hashing" | "begin" | "sending" | "commit" | "status", number>>;
-  /**
-   * Live transport captured when the network attempt actually started
-   * (relay vs direct). It is the path at that instant, NOT a claim that the
-   * whole historical transfer used one route; the sheet labels it as such and
-   * shows the current connection separately when they differ.
-   */
-  transferTransport?: "relay" | "p2p";
   /** Non-empty when the row may not survive a reload without re-picking. */
   persistenceWarning?: string;
   /** True when the row was restored from persistence rather than adopted live. */

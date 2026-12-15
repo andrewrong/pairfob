@@ -2,7 +2,7 @@ import type { ConnectionDetails } from "./connection-diagnostics.ts";
 import type { Frame } from "./envelope.ts";
 import { ProtocolError } from "./errors.ts";
 
-export type FrameChannelKind = "relay" | "p2p";
+export type FrameChannelKind = "relay";
 
 /**
  * Pre-seal write budget for one WHOLE encoded envelope frame. Bulk RPCs
@@ -33,7 +33,7 @@ export interface FrameChannel {
 
 /**
  * Wait until a bulk frame fits, staying at least one frame under the 2 MiB
- * DataChannel hard guard and leaving >=1 MiB control headroom.
+ * transport hard guard and leaving >=1 MiB control headroom.
  */
 export const CHANNEL_WRITE_BUDGET = 1024 * 1024;
 /** Bounded poll fallback: a missed drain notification delays a bulk send by at most one tick. */
@@ -48,7 +48,7 @@ export type WriteBudgetWait = {
   limit: number;
   signal?: AbortSignal;
   timeoutMs?: number;
-  /** Optional drain notification (RTCDataChannel "bufferedamountlow"). */
+  /** Optional drain notification (a "buffer drained" event). */
   onDrain?: (handler: () => void) => () => void;
   /**
    * Detachable end subscription. MUST return an unsubscribe so every settle

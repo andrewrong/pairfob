@@ -7,8 +7,7 @@ import {
   setPairManualOpen, setPairFailure,
 } from "./form-store";
 import {
-  applyPairingFragment, applyOriginConfig, phase, setPhase, p2pEnabled,
-} from "../connection/connection-store";
+  applyPairingFragment, applyOriginConfig, phase, setPhase, } from "../connection/connection-store";
 import { attachLiveSession, liveSession, setAddingComputer, setCredential, setComputers } from "../computers/catalog-store";
 import { setScreen } from "../../app/navigation-store";
 import { applySnapshot } from "../dashboard/catalog-store";
@@ -101,7 +100,7 @@ function baselines() {
     clearNotice();
     applySnapshot({ workspaces: [], panes: [] });
     // Origin protocol 2 (the scan path), from the configured origin.
-    applyOriginConfig({ protocol: 2, p2p: p2pEnabled() });
+    applyOriginConfig({ protocol: 2 });
     // The scan path begins from a captured fragment (does not itself set
     // origin protocol).
     applyPairingFragment({ ...scanned });

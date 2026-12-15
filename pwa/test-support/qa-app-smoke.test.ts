@@ -337,7 +337,7 @@ test("attachment QA scenes seed the tray in every state", async () => {
     const chips = [...document.querySelectorAll(".attach-tray .attach-chip")];
     expect(chips).toHaveLength(2);
     expect(chips.every((chip) => chip.classList.contains("is-waiting"))).toBeTrue();
-    expect(document.querySelector(".attach-lead .attach-lead-btn")).not.toBeNull();
+    expect(document.querySelector(".attach-lead")).not.toBeNull();
   } finally {
     await teardownScene(relay, false);
   }

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 // workspace-media-ownership.test.ts for the same pattern) so the stubbed openWS
 // cannot serve other protocol tests in the suite process.
 describe("upload v2 capability guard + wrappers (isolated child process)", () => {
-  test("latest GetConfig wins, losses clear, switch relearns, V2 wrappers parse 131072 only", async () => {
+  test("latest GetConfig wins, losses clear, V2 wrappers parse 131072 only", async () => {
     const here = dirname(fileURLToPath(import.meta.url));
     const pwaRoot = resolve(here, "../../..");
     const target = resolve(pwaRoot, "test-support", "session-upload-v2-isolated.test.ts");
@@ -24,7 +24,7 @@ describe("upload v2 capability guard + wrappers (isolated child process)", () =>
       throw new Error(`isolated upload v2 test exited ${exit}\n${stdout}\n${stderr}`);
     }
     // Bun writes the run summary to stderr.
-    expect(stderr).toContain("9 pass");
+    expect(stderr).toContain("8 pass");
     expect(stderr).toContain("0 fail");
   }, 25_000);
 });

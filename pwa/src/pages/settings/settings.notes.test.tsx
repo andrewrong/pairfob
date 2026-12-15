@@ -32,7 +32,7 @@ function mountSettings(): void {
         endpointOrigin: "https://pairfob.com", fp: "fp", label: "Phone", createdAt: 1,
       });
       attachLiveSession({ isConnected: () => true, listDevices: async () => ({ devices: [] }), getConfig: async () => ({ capabilities: {} }) } as never);
-      applyOriginConfig({ protocol: 2, p2p: true });
+      applyOriginConfig({ protocol: 2 });
     });
     mountApp();
   });
@@ -50,7 +50,7 @@ const checkpoint = {
   lastUsed: null as string | null,
   phase: "boot" as Phase,
   screen: "home" as Screen,
-  origin: { protocol: 2, p2p: true } as const,
+  origin: { protocol: 2 } as const,
 };
 
 beforeEach(async () => {
@@ -58,7 +58,7 @@ beforeEach(async () => {
   checkpoint.lastUsed = computersStore.get().lastUsedDaemonId;
   checkpoint.phase = connectionStore.get().phase;
   checkpoint.screen = navigationStore.get().screen;
-  checkpoint.origin = { protocol: connectionStore.get().originProtocol, p2p: connectionStore.get().p2pEnabled };
+  checkpoint.origin = { protocol: connectionStore.get().originProtocol };
   await resetBoardTestDOM();
   Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
   registerSessionOwnerPreparer(registerSessionView);
@@ -116,7 +116,7 @@ describe("settings notes and inline steps (actual App)", () => {
 
   test("the computer page names the computer and shows the direct Tailscale route", () => {
     mountSettings();
-    act(() => applyOriginConfig({ protocol: 2, p2p: false }));
+    act(() => applyOriginConfig({ protocol: 2 }));
     openComputerPage();
     const app = appRoot();
     const heading = app.querySelector(".topbar-title");

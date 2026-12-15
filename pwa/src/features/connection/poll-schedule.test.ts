@@ -34,17 +34,6 @@ describe("refresh contract constants", () => {
     expect(refresh.indexOf("await refreshSnapshot()"))
       .toBeLessThan(refresh.indexOf("await refreshPaneRead()"));
   });
-
-  test("the production connector forwards finished P2P attempts into the pool channel", () => {
-    const connector = liveSrc.slice(
-      liveSrc.indexOf("const connectComputerSession:"),
-      liveSrc.indexOf("function monotonicNow()"),
-    );
-    // The pool receives finished observations only through this callback: it
-    // caches pre-bind attempts and routes post-bind ones to the lifecycle
-    // listener.
-    expect(connector).toContain("observeP2PAttempt(observation)");
-  });
 });
 
 describe("pane polling policy", () => {

@@ -5,7 +5,7 @@
 import { lang } from "../../../lib/i18n";
 
 const en = {
-  "attach.p2pFailed": "P2P did not connect. Your files are kept; try connecting again.",
+  "attach.notConnected": "Not connected to the computer. Your files are kept; try again once reconnected.",
   "attach.stage.persistence": "Local save",
 
   "attach.title": "Attach files",
@@ -26,10 +26,6 @@ const en = {
   "attach.compression.failed": "Compression failed; the original was kept.",
   "attach.restoredUnfinished": "Recovered unfinished attachments. Check their status or continue uploading.",
   "attach.persistenceFailed": "This attachment's local record could not be updated (including when removing it), so recovery after a reload may be incomplete. The upload can still continue.",
-  "attach.transportStart": "When upload started: {transport}",
-  "attach.transportCurrent": "Current connection: {transport}",
-  "attach.transport.relay": "Relay",
-  "attach.transport.p2p": "Direct",
   "attach.speed.kib": "{value} KiB/s",
   "attach.speed.mib": "{value} MiB/s",
   "attach.eta.seconds": "about {value}s left",
@@ -56,11 +52,7 @@ const en = {
   "err.upload": "Upload failed: {message}",
   "tray.label": "Attachments",
   "tray.pick": "Add attachments",
-  "tray.needP2P": "Uploads need a direct connection",
-  "tray.connect": "Connect",
-  "tray.connecting": "Connecting…",
-  "tray.connectFailed": "Direct connection failed",
-  "tray.p2pOff": "Direct connection is off for this computer",
+  "tray.waitSession": "Waiting for the computer connection",
   "tray.restored": "{n} files from last time did not finish",
   "tray.resumeAll": "Continue all",
   "tray.clear": "Clear",
@@ -85,7 +77,6 @@ const en = {
   "tray.badge.paused": "Paused",
   "tray.badge.restored": "Resume",
   "tray.badge.inBody": "Msg",
-  "tray.act.connect": "Connect",
   "tray.act.resume": "Continue upload",
   "tray.act.retry": "Try again",
   "tray.act.check": "Check status",
@@ -127,7 +118,7 @@ const en = {
 export type AttachCopyKey = keyof typeof en;
 
 const zh: Record<AttachCopyKey, string> = {
-  "attach.p2pFailed": "P2P 连接未成功，文件已保留，可重新连接。",
+  "attach.notConnected": "尚未连上电脑，文件已保留，连上后可重试。",
   "attach.stage.persistence": "本机保存",
 
   "attach.title": "附件",
@@ -148,10 +139,6 @@ const zh: Record<AttachCopyKey, string> = {
   "attach.compression.failed": "压缩失败，已保留原图。",
   "attach.restoredUnfinished": "恢复了未完成的附件，请检查状态或继续上传。",
   "attach.persistenceFailed": "该附件的本地记录无法更新（包括移除时），刷新后恢复可能不完整，但仍可继续上传。",
-  "attach.transportStart": "开始上传时：{transport}",
-  "attach.transportCurrent": "当前连接：{transport}",
-  "attach.transport.relay": "中继",
-  "attach.transport.p2p": "直连",
   "attach.speed.kib": "{value} KiB/秒",
   "attach.speed.mib": "{value} MiB/秒",
   "attach.eta.seconds": "约剩余 {value} 秒",
@@ -178,11 +165,7 @@ const zh: Record<AttachCopyKey, string> = {
   "err.upload": "上传失败：{message}",
   "tray.label": "附件",
   "tray.pick": "添加附件",
-  "tray.needP2P": "需要直连才能上传",
-  "tray.connect": "连接",
-  "tray.connecting": "正在连接…",
-  "tray.connectFailed": "直连没有成功",
-  "tray.p2pOff": "这台电脑没有开启直连",
+  "tray.waitSession": "等待连上电脑",
   "tray.restored": "上次 {n} 个文件没传完",
   "tray.resumeAll": "全部继续",
   "tray.clear": "清除",
@@ -207,7 +190,6 @@ const zh: Record<AttachCopyKey, string> = {
   "tray.badge.paused": "暂停",
   "tray.badge.restored": "恢复",
   "tray.badge.inBody": "文",
-  "tray.act.connect": "连接直连",
   "tray.act.resume": "继续上传",
   "tray.act.retry": "重试",
   "tray.act.check": "检查状态",

@@ -132,13 +132,7 @@ export function readHerdHost(status: HerdStatus): HerdHostView {
     return { name, line: retry ? `${status.text} · ${t("host.retryShort")}` : status.text, tone: status.tone };
   }
   const connection = connectionStore.get();
-  const path = settingsNetworkPath({
-    sessionTransport: connection.sessionTransport,
-    relayRttMs: connection.relayRttMs,
-    p2pEnabled: connection.p2pEnabled,
-    networkMode: connection.networkMode,
-    lastP2PAttempt: connection.lastP2PAttempt,
-  });
+  const path = settingsNetworkPath({ relayRttMs: connection.relayRttMs });
   return { name, line: `${t("chrome.connected")} · ${path}`, tone: status.tone };
 }
 

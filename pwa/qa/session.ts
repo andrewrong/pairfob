@@ -4,7 +4,6 @@ import { ProtocolError } from "../src/lib/protocol/errors";
 import { NO_OPERATION_CAPABILITIES } from "../src/lib/operations";
 import type { LiveSession, SessionEvent } from "../src/lib/protocol/session-types";
 import type { AgentTraceItem } from "../src/lib/operations";
-import { setSessionTransport } from "../src/features/connection/connection-store";
 import { FIXED_NOW, record } from "./environment";
 import type { FixtureTerminalFrame } from "./types";
 import * as data from "./data";
@@ -128,11 +127,6 @@ export function createSession(source: SessionSource = {}): FixtureSession {
     }),
     terminalScroll: (...args: unknown[]) => mutation("terminalScroll", args),
     terminalClose: (id: string) => mutation("terminalClose", [id], () => { if (terminal?.id === id) terminal = null; }),
-    async switchTransport(target: "auto" | "p2p" | "relay") {
-      record("lifecycle", "switchTransport", [target]);
-      setSessionTransport(target === "relay" ? "relay" : "p2p");
-      emit({ type: "latency", rttMs: target === "relay" ? 48 : 18, transport: target === "relay" ? "relay" : "p2p" });
-    },
     reconnectNow: (reason?: string) => { record("lifecycle", "reconnectNow", [reason]); },
     setNetworkAvailable: (available: boolean) => { record("lifecycle", "setNetworkAvailable", [available]); connected = available; },
     close: () => { record("lifecycle", "close"); connected = false; },

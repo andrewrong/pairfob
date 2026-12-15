@@ -12,7 +12,6 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { presentModal, ModalFrame, type ModalController } from "../../../shared/ui/overlay/modal";
 import { Button } from "../../../shared/ui/primitives/button";
 import { haptic } from "../../../lib/dom";
-import { sessionTransport } from "../../connection/connection-store";
 import { composeDraft, composeStore } from "../compose-store";
 import { attachT, type AttachCopyKey } from "./attach-copy";
 import { formatBytes, type AttachmentItem, type AttachmentScope } from "./attach-model";
@@ -84,10 +83,6 @@ function useTextPreview(scope: AttachmentScope, item: AttachmentItem | undefined
 type StageKey = "compression" | "hashing" | "persistence" | "begin" | "sending" | "commit" | "status";
 const STAGE_ORDER: readonly StageKey[] = ["compression", "hashing", "persistence", "begin", "sending", "commit", "status"];
 
-function transportLabel(transport: "relay" | "p2p"): string {
-  return attachT(transport === "p2p" ? "attach.transport.p2p" : "attach.transport.relay");
-}
-
 /**
  * Completed compression outcome. Real saved bytes are claimed only when the
  * result actually changed the file; every other reason says the original was
@@ -118,9 +113,6 @@ export function AttachmentInfo({ item, scopeCurrent }: { item: AttachmentItem; s
   const timings = item.stageTimings ?? {};
   const stages = STAGE_ORDER.filter((stage) =>
     typeof timings[stage] === "number" && Number.isFinite(timings[stage]) && timings[stage]! >= 0);
-  // The captured transport is the connection WHEN UPLOAD STARTED, never a
-  // claim about the whole transfer; the current one shows only when different.
-  const current = scopeCurrent ? sessionTransport() : null;
   const note = compressionNote(item);
   const dims = typeof item.outputWidth === "number" && typeof item.outputHeight === "number"
     && item.outputWidth > 0 && item.outputHeight > 0 ? ` · ${item.outputWidth} × ${item.outputHeight}` : "";
@@ -135,9 +127,6 @@ export function AttachmentInfo({ item, scopeCurrent }: { item: AttachmentItem; s
     {stages.map((stage) => <li key={stage}>
       {attachT("attach.stage.ms", { name: attachT(`attach.stage.${stage}` as AttachCopyKey), ms: Math.round((timings[stage] as number) * 10) / 10 })}
     </li>)}
-    {item.transferTransport && <li>{attachT("attach.transportStart", { transport: transportLabel(item.transferTransport) })}</li>}
-    {current && item.transferTransport && current !== item.transferTransport
-      && <li>{attachT("attach.transportCurrent", { transport: transportLabel(current) })}</li>}
   </ul>;
 }
 

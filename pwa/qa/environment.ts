@@ -38,7 +38,7 @@ export function installEnvironment(): void {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
     record("network", "fetch", [url.pathname]);
     if (url.pathname === "/dl/VERSION") return new Response("v2.4.0\n");
-    if (url.pathname === "/api/config") return Response.json({ protocol: 2, p2p: true });
+    if (url.pathname === "/api/config") return Response.json({ protocol: 2 });
     throw new Error(`Unmocked QA fetch blocked: ${url.pathname}`);
   };
   Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: {

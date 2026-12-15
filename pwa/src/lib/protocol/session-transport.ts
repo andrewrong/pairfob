@@ -2,7 +2,6 @@ import type { RecoveryClock } from "./recovery-diagnostics";
 import { recordConnectionDiagnostic, type ConnectionDetails } from "./connection-diagnostics.ts";
 import { Direction, AEAD_SEAL_OVERHEAD } from "./aead.ts";
 import { b64url } from "./bytes.ts";
-import { DataFrameChannel } from "./data-channel.ts";
 import { decodeUTF8, HEADER_SIZE, Typ, type Frame } from "./envelope.ts";
 import { envelopeError, HEARTBEAT_MS, heartbeatPayload, requireHeartbeatPayload, sameBytes } from "./frame-socket.ts";
 import type { FrameChannel, FrameChannelKind } from "./frame-channel.ts";
@@ -11,7 +10,8 @@ import { validateSessionMessage } from "./session-message.ts";
 import type { SessionEvent } from "./session-types.ts";
 
 import { pageHidden, watchPageVisibility } from "./page-activity.ts";
-import { DIRECT_RESUME_GRACE_MS } from "./direct-retry-policy.ts";
+/** Foreground validation budget after the browser has suspended a page. */
+const RESUME_GRACE_MS = 8_000;
 
 const MAX_IN_FLIGHT = 32;
 /**
@@ -148,15 +148,10 @@ export class SessionTransport {
 				clearInterval(this.heartbeat);
 				this.heartbeat = undefined;
 			}
-      this.directChannel()?.pauseIceWatch("page");
     } else if (wasHidden) {
       // Preserve the outstanding PING so a queued PONG is still validated.
       // Background time must not spend the foreground recovery budget.
-      this.resumeUntil = performance.now() + DIRECT_RESUME_GRACE_MS;
-      this.resumeTimer = globalThis.setTimeout(() => {
-        this.resumeTimer = null;
-        if (!this.stopped && !pageHidden()) this.directChannel()?.resumeIceWatch("page");
-      }, DIRECT_RESUME_GRACE_MS);
+      this.resumeUntil = performance.now() + RESUME_GRACE_MS;
 		this.startHeartbeat();
     }
   }
@@ -169,10 +164,6 @@ export class SessionTransport {
   }
 
   get kind(): FrameChannelKind { return this.channel.kind; }
-
-  directChannel(): DataFrameChannel | null {
-    return this.channel instanceof DataFrameChannel ? this.channel : null;
-  }
 
   onDisconnect(handler: (error: ProtocolError) => void): void {
     this.disconnectHandlers.add(handler);
@@ -368,7 +359,7 @@ export class SessionTransport {
         const rttMs = Math.max(0, performance.now() - this.expectedPongAt);
         this.expectedPong = null;
         this.expectedPongAt = 0;
-        this.emit({ type: "latency", rttMs, transport: this.channel.kind });
+        this.emit({ type: "latency", rttMs });
         return;
       }
       if (frame.typ === Typ.DAEMON_REPLACED) {

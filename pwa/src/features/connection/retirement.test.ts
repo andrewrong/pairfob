@@ -5,11 +5,8 @@ import { applyCapabilities, capabilityEnabled, clearCapabilities, operationBusy,
 import { attachLiveSession, liveSession } from "../computers/catalog-store";
 import {
   networkOnline,
-  noteP2PAttempt,
   noteRelayRtt,
-  setSessionTransport,
-  setTransportSwitching,
-} from "./connection-store";
+  } from "./connection-store";
 import { dashboardStore, replaceAgentsFromSnapshot } from "../dashboard/catalog-store";
 import { applyRuntimeIdentity, runtimeStore } from "./runtime-store";
 import { queueSnapshot, resetPaneView, selectPane, sessionStore, setFullTerminal, setPaneReadBusy, snapshotIsPending } from "../session/session-store";
@@ -58,9 +55,9 @@ function live(): void {
   applyCapabilities({ ...NO_OPERATION_CAPABILITIES, create_tab: true, close_pane: true }, ["codex"]);
   setOperationBusy(true);
   noteRelayRtt(42);
-  setSessionTransport("p2p");
-  setTransportSwitching(true);
-  noteP2PAttempt({ result: "failed", extra: "probe" } as never);
+
+
+
   replaceAgentsFromSnapshot({
     focused: { workspace_id: "w1", tab_id: "w1:t1", pane_id: "w1:p1" },
     workspaces: [{ workspace_id: "w1", label: "alpha", cwd: "/tmp/a" }],
@@ -86,8 +83,8 @@ afterEach(() => {
   resetLayouts();
   clearCapabilities();
   setOperationBusy(false);
-  setTransportSwitching(false);
-  setSessionTransport("relay");
+
+
 });
 
 describe("session retirement", () => {

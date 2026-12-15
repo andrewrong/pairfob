@@ -3,7 +3,7 @@ import { happy, resetBoardTestDOM } from "../../../test-support/dom";
 import type { LiveSession, PairResult, SessionEvent } from "../../lib/protocol/client";
 import { closeComputerSession, establish, refreshSnapshot } from "./controller";
 import { attachLiveSession, computersStore, liveSession, setCredential } from "../computers/catalog-store";
-import { connectionStore, networkOnline, sessionTransport, setNetworkOnline, setPhase } from "./connection-store";
+import { connectionStore, networkOnline, setNetworkOnline, setPhase } from "./connection-store";
 import { dashboardStore } from "../dashboard/catalog-store";
 import { resetObservationLifecycle, resetPaneView, selectPane, setFullTerminal } from "../session/session-store";
 import { setScreen } from "../../app/navigation-store";
@@ -83,7 +83,7 @@ describe("switching among paired computers", () => {
 
     await establish(pair(daemonIds[0]), connect);
     const a = created.get(daemonIds[0])!;
-    a.emit({ type: "latency", rttMs: 42, transport: "p2p" });
+    a.emit({ type: "latency", rttMs: 42 });
     expect(connects).toBe(1);
 
     await establish(pair(daemonIds[1]), connect);
@@ -96,7 +96,6 @@ describe("switching among paired computers", () => {
     expect(connects).toBe(2);
     expect(liveSession()).toBe(a);
     expect(connectionStore.get().relayRttMs).toBe(42);
-    expect(sessionTransport()).toBe("p2p");
     expect(a.closed).toBe(0);
     expect(b.closed).toBe(0);
   });

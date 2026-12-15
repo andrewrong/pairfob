@@ -49,7 +49,7 @@ function mountSettingsDevices(session: Partial<LiveSession>): void {
         psk: new Uint8Array(32), daemonPk: new Uint8Array(32),
         endpointOrigin: "https://pairfob.com", fp: "fp_test", label: "Phone", createdAt: 1,
       });
-      applyOriginConfig({ protocol: 2, p2p: false });
+      applyOriginConfig({ protocol: 2 });
       applyDeviceList([self, stale, gone]);
       attachLiveSession({ isConnected: () => true, ...session } as LiveSession);
     });
@@ -73,7 +73,7 @@ const checkpoint = {
   live: null as unknown as LiveSession | null,
   phase: "boot" as Phase,
   screen: "home" as Screen,
-  origin: { protocol: 2, p2p: false } as const,
+  origin: { protocol: 2 } as const,
   notice: null as Notice | null,
 };
 
@@ -83,7 +83,7 @@ beforeEach(async () => {
   checkpoint.live = computersStore.get().live;
   checkpoint.phase = connectionStore.get().phase;
   checkpoint.screen = navigationStore.get().screen;
-  checkpoint.origin = { protocol: connectionStore.get().originProtocol, p2p: connectionStore.get().p2pEnabled };
+  checkpoint.origin = { protocol: connectionStore.get().originProtocol };
   checkpoint.notice = noticesStore.get().notice;
   await resetBoardTestDOM();
   Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });

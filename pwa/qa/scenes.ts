@@ -2,8 +2,7 @@ import { clearAgentTraceCache } from "../src/lib/agent-trace-cache";
 import { clearAllDiffNotes } from "../src/lib/diff-notes";
 import { t } from "../src/lib/i18n";
 import { NO_OPERATION_CAPABILITIES } from "../src/lib/operations";
-import { applyOriginConfig, clearNotificationTarget, clearPairingFragment, noteRelayRtt, setNetworkMode,
-  setNetworkOnline, setPhase, setSessionTransport, setConnectFailure, setRetryingUnreachable } from "../src/features/connection/connection-store";
+import { applyOriginConfig, clearNotificationTarget, clearPairingFragment, noteRelayRtt, setNetworkOnline, setPhase, setConnectFailure, setRetryingUnreachable } from "../src/features/connection/connection-store";
 import { setConnectionRecordSource } from "../src/features/connection/connection-path";
 import { applyRuntimeIdentity, resetRuntime, applyDeviceList,
   setDevicesError, beginSettingsRead, setIdentityPending } from "../src/features/connection/runtime-store";
@@ -102,7 +101,7 @@ export const scenes: FixtureScene[] = [
   { name: "guided-select", description: "Native text selection mode" },
   { name: "guided-row", description: "Selected rendered row action bar" },
   { name: "guided-attachments", description: "Attachment tray: in-body, ready, uploading, failed and restored items" },
-  { name: "guided-attachments-relay", description: "Attachment tray waiting for a direct connection" },
+  { name: "guided-attachments-relay", description: "Attachment tray waiting for the computer connection" },
   { name: "chat", description: "Streaming execution trace" },
   { name: "chat-complete", description: "Finished execution with Markdown reply" },
   { name: "chat-draft", description: "Multiline agent prompt draft" },
@@ -173,13 +172,11 @@ export function resetFixtureBaseline(session: FixtureSession): void {
   resetAttachmentFixture();
 
   // Connection / navigation baseline.
-  applyOriginConfig({ protocol: 2, p2p: true });
+  applyOriginConfig({ protocol: 2 });
   clearPairingFragment();
   clearNotificationTarget();
   resetPairingInput();
-  setNetworkMode("auto");
   setNetworkOnline(true);
-  setSessionTransport("p2p");
   noteRelayRtt(18);
   setConnectionRecordSource(null);
   setConnectFailure("");
@@ -244,8 +241,7 @@ export function resetFixtureBaseline(session: FixtureSession): void {
 export async function applyScene(name: string, session: FixtureSession): Promise<void> {
   if (!scenes.some((scene) => scene.name === name)) throw new Error(`Unknown QA scene: ${name}`);
   if (name.endsWith("-tailnet")) {
-    applyOriginConfig({ protocol: 2, p2p: false });
-    setSessionTransport("relay");
+    applyOriginConfig({ protocol: 2 });
   }
   if (name === "boot" || name === "resuming") { setPhase(name); return; }
   if (name.startsWith("resuming-slow")) {
@@ -352,8 +348,8 @@ export async function applyScene(name: string, session: FixtureSession): Promise
     setPaneRow(name === "guided-row" ? 2 : null);
     if (name.startsWith("guided-attachments")) {
       const relay = name === "guided-attachments-relay";
-      if (relay) setSessionTransport("relay");
-      setComposeDraft(seedAttachmentTray(relay ? "relay" : "p2p"));
+      if (relay) session.setConnected(false);
+      setComposeDraft(seedAttachmentTray(relay ? "waiting" : "ready"));
     }
   }
   if (name.startsWith("chat") || name === "desktop-chat") {

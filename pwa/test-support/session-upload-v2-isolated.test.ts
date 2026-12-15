@@ -2,20 +2,17 @@
 // src/lib/protocol/session-upload-v2.test.ts). Lives in test-support/ so the
 // default `bun test src` suite never collects it: like
 // media-ownership-isolated.test.ts it stubs process-global network/negotiation
-// I/O with mock.module. Production session, DirectSessionDriver, switch barrier
-// and both real AEAD transports stay production code; only the wire answers are
+// I/O with mock.module. Production session and the real AEAD transport stay
+// production code; only the wire answers are
 // scripted here.
 import { test, expect, mock } from "bun:test";
 import { Wire } from "./media-wire-fixture";
 import { fingerprint16 } from "../src/lib/protocol/hello";
-import { bytesToHex } from "../src/lib/protocol/bytes";
 import * as sockets from "../src/lib/protocol/frame-socket";
 import * as handshake from "../src/lib/protocol/session-handshake";
-import * as upgrades from "../src/lib/protocol/session-upgrade";
 import type { UploadBeginInput, UploadState, UploadWriteInput } from "../src/lib/protocol/attachments";
 
 let relay: Wire;
-let direct: Wire;
 
 // Stub only network/negotiation I/O (same boundary as the media ownership test).
 mock.module("../src/lib/protocol/frame-socket", () => ({ ...sockets, openWS: async () => relay as never }));
@@ -23,14 +20,6 @@ mock.module("../src/lib/protocol/session-handshake", () => ({
   ...handshake,
   establishSessionEpoch: async (channel: Wire) => channel.epoch(),
 }));
-mock.module("../src/lib/protocol/session-upgrade", () => ({
-  ...upgrades,
-  prepareDirectSession: async () => ({
-    attemptId: "p2p_0123456789abcdef", iceGathering: "complete", channel: direct,
-    epoch: direct.epoch(), close: () => direct.close(),
-  }),
-}));
-
 const { sessionOverWS } = await import("../src/lib/protocol/session-ws") as {
   sessionOverWS(url: string, pair: object, opts: object): Promise<Live>;
 };
@@ -49,7 +38,6 @@ type Live = {
   isConnected(): boolean;
   close(): void;
   onEvent(listener: (event: { type: string }) => void): () => void;
-  switchTransport(target: string): Promise<void>;
   getConfig(): Promise<Record<string, unknown>>;
   supportsUploadV2(): boolean;
   workspaceUploadBeginV2(input: UploadBeginInput): Promise<UploadState>;
@@ -95,18 +83,12 @@ async function learnUploadV2(live: Live, wire: Wire, priorGetConfigs = 0) {
 
 async function withSession(run: (live: Live) => Promise<void>) {
   relay = new Wire("relay", 1);
-  direct = new Wire("p2p", 2);
-  const originalRTC = Object.getOwnPropertyDescriptor(globalThis, "RTCPeerConnection");
-  Object.defineProperty(globalThis, "RTCPeerConnection", { configurable: true, writable: true, value: class {} });
-  const live = await sessionOverWS("wss://pairfob.com/v2/ws", pair as never, { p2p: true, networkMode: "relay" });
+  const live = await sessionOverWS("wss://pairfob.com/v2/ws", pair as never, {});
   try {
     await run(live);
   } finally {
     live.close();
     relay.close();
-    direct.close();
-    if (originalRTC) Object.defineProperty(globalThis, "RTCPeerConnection", originalRTC);
-    else delete (globalThis as unknown as { RTCPeerConnection?: unknown }).RTCPeerConnection;
   }
 }
 
@@ -193,42 +175,8 @@ test("close() clears the learned capability", () => withSession(async (live) => 
   expect(live.supportsUploadV2()).toBe(false);
 }));
 
-test("a transport switch clears the capability and the next GetConfig on the new epoch relearns it", () => withSession(async (live) => {
-  await learnUploadV2(live, relay);
-  expect(live.supportsUploadV2()).toBe(true);
-
-  const switching = live.switchTransport("p2p");
-  const commit = await relay.wait("TransportCommit") as { id: string; params: { attempt_id: string } };
-  relay.reply(commit, {
-    attempt_id: commit.params.attempt_id, route_id: bytesToHex(direct.route), transport: "webrtc",
-  });
-  await switching;
-
-  expect(live.isConnected()).toBe(true);
-  expect(relay.closed).toBe(true);
-  expect(live.supportsUploadV2()).toBe(false);
-
-  // Relearning goes over the NEW (direct) epoch, never the retired relay epoch.
-  const relearn = live.getConfig();
-  const request = await nthRequest(direct, "GetConfig", 0);
-  direct.reply(request, configV2(true));
-  await relearn;
-  expect(live.supportsUploadV2()).toBe(true);
-  expect(relay.requests.filter((entry) => entry.op === "GetConfig")).toHaveLength(1);
-  expect(direct.requests.filter((entry) => entry.op === "GetConfig")).toHaveLength(1);
-}));
-
-
-async function transferWire(live: Live): Promise<Wire> {
-  const switching = live.switchTransport("p2p");
-  const commit = await relay.wait("TransportCommit") as { id: string; params: { attempt_id: string } };
-  relay.reply(commit, { attempt_id: commit.params.attempt_id, route_id: bytesToHex(direct.route), transport: "webrtc" });
-  await switching;
-  return direct;
-}
-
 test("V2 begin/write/status wrappers send the frozen op names with fresh operation ids and parse 131072-byte state", () => withSession(async (live) => {
-  const wire = await transferWire(live);
+  const wire = relay;
   await learnUploadV2(live, wire);
 
   const beginInput: UploadBeginInput = {
@@ -267,7 +215,7 @@ test("V2 begin/write/status wrappers send the frozen op names with fresh operati
 }));
 
 test("V2 wrappers reject a legacy 32768-byte response and a failed mutation is never auto-retried", () => withSession(async (live) => {
-  const wire = await transferWire(live);
+  const wire = relay;
   await learnUploadV2(live, wire);
 
   // A legacy-sized state on a V2 op is a protocol error, not a silent fallback.

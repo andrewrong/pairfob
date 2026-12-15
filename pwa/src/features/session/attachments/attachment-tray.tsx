@@ -15,18 +15,13 @@ import {
 import { Button } from "../../../shared/ui/primitives/button";
 import { haptic } from "../../../lib/dom";
 import { computersStore } from "../../computers/catalog-store";
-import { connectionStore, p2pEnabled } from "../../connection/connection-store";
+import { connectionStore } from "../../connection/connection-store";
 import { sessionStore } from "../session-store";
 import { composeDraft, composeStore } from "../compose-store";
 import { attachT } from "./attach-copy";
 import { etaParts, formatBytes, speedParts, type AttachmentItem, type AttachmentScope } from "./attach-model";
 import { LOCAL_INTAKE_LIMITS } from "./attachments-admission";
-import {
-  connectAttachmentP2P,
-  connectAttempt,
-  subscribeConnectAttempt,
-  useAttachmentP2PReady,
-} from "./attachments-connection";
+import { useAttachmentSessionReady } from "./attachments-connection";
 import { currentAttachmentScope } from "./attachments-context";
 import { hasUploadHandle } from "./attachments-controller";
 import { insertPaths, removePathFromDraft } from "./attachments-insertion";
@@ -164,7 +159,6 @@ function Thumb({ storeKey, item, phase, body }: { storeKey: string; item: Attach
 }
 
 const ACTION_LABEL: Record<TrayAction, Parameters<typeof attachT>[0]> = {
-  connect: "tray.act.connect",
   resume: "tray.act.resume",
   retry: "tray.act.retry",
   check: "tray.act.check",
@@ -176,7 +170,7 @@ const ACTION_LABEL: Record<TrayAction, Parameters<typeof attachT>[0]> = {
   remove: "tray.act.remove",
 };
 
-const PRIMARY_ACTIONS: ReadonlySet<TrayAction> = new Set(["connect", "resume", "retry", "check"]);
+const PRIMARY_ACTIONS: ReadonlySet<TrayAction> = new Set(["resume", "retry", "check"]);
 
 type Drag = { id: string; pointerId: number; x0: number; y0: number; dx: number; lifted: boolean; timer: number };
 
@@ -186,9 +180,7 @@ function TrayBody({ scope, compact }: { scope: AttachmentScope; compact: boolean
   const notice = useSyncExternalStore(attachmentsStore.subscribe, () => publishedQueue(storeKey)?.notice ?? "");
   const undoRevision = useSyncExternalStore(subscribeTrayState, trayStateRevision);
   const draft = useSyncExternalStore(composeStore.subscribe, composeDraft);
-  const p2pReady = useAttachmentP2PReady();
-  const attempt = useSyncExternalStore(subscribeConnectAttempt, connectAttempt);
-  const switching = useSyncExternalStore(connectionStore.subscribe, () => connectionStore.get().transportSwitching);
+  const sessionReady = useAttachmentSessionReady();
   const [selected, setSelected] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -196,7 +188,7 @@ function TrayBody({ scope, compact }: { scope: AttachmentScope; compact: boolean
   const root = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const [anchorX, setAnchorX] = useState(0);
-  const ctx: TrayContext = { p2pReady, draft };
+  const ctx: TrayContext = { sessionReady, draft };
   const undo = useMemo(() => pendingUndo(), [undoRevision]);
   const undoHere = undo && undo.key === storeKey ? undo : null;
   const note = trayNote(notice);
@@ -251,7 +243,6 @@ function TrayBody({ scope, compact }: { scope: AttachmentScope; compact: boolean
 
   const waiting = items.some((item) => trayPhase(item, ctx) === "waiting");
   const restored = items.filter((item) => item.restored && item.status !== "committed");
-  const connecting = attempt === "connecting" || switching;
   const used = items.reduce((total, item) => total + Math.max(item.originalBytes ?? item.size, item.size), 0);
   const nearLimit = items.length >= LOCAL_INTAKE_LIMITS.maxFiles - 1 || used >= LOCAL_INTAKE_LIMITS.batchBytes * 0.8;
   const attached = items.filter((item) => !inBody(item, draft)).length;
@@ -261,7 +252,6 @@ function TrayBody({ scope, compact }: { scope: AttachmentScope; compact: boolean
     haptic(2);
     setSelected(null);
     switch (action) {
-      case "connect": void connectAttachmentP2P(scope); return;
       case "resume":
       case "retry":
       case "check": void continueAttachment(scope, item.localId); return;
@@ -335,18 +325,15 @@ function TrayBody({ scope, compact }: { scope: AttachmentScope; compact: boolean
     setDrag({ ...live });
   }
 
-  const lead = waiting && !p2pReady
-    ? <div className="attach-lead" role="group" aria-label={attachT("tray.needP2P")}>
-      <small>{attachT(!p2pEnabled() ? "tray.p2pOff" : connecting ? "tray.connecting"
-        : attempt === "failed" ? "tray.connectFailed" : "tray.needP2P")}</small>
-      <Button className="attach-lead-btn" disabled={connecting || !p2pEnabled()}
-        onClick={() => { haptic(2); void connectAttachmentP2P(scope); }}>{attachT("tray.connect")}</Button>
+  const lead = waiting && !sessionReady
+    ? <div className="attach-lead" role="group" aria-label={attachT("tray.waitSession")}>
+      <small>{attachT("tray.waitSession")}</small>
     </div>
     : restored.length
       ? <div className="attach-lead" role="group" aria-label={attachT("tray.restored", { n: restored.length })}>
         <small>{attachT("tray.restored", { n: restored.length })}</small>
         <span className="attach-lead-row">
-          <Button className="attach-lead-btn" disabled={connecting}
+          <Button className="attach-lead-btn"
             onClick={() => { haptic(2); void continueBlocked(scope); }}>{attachT("tray.resumeAll")}</Button>
           <Button className="attach-lead-btn is-quiet"
             onClick={() => { haptic(2); discardAttachments(scope, restored.map((item) => item.localId)); }}>{attachT("tray.clear")}</Button>

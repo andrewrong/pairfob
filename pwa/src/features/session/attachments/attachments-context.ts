@@ -15,7 +15,7 @@
  * extracted image-edit module's port loader, avoiding a controller↔edit cycle.
  */
 import { currentDaemonId, liveSession } from "../../computers/catalog-store";
-import { phase, connectionStore, p2pEnabled } from "../../connection/connection-store";
+import { phase } from "../../connection/connection-store";
 import { capabilityEnabled } from "../../operations/capabilities-store";
 import { openPaneId } from "../session-store";
 import { setAttachmentEditPortLoader } from "./attachments-edit";
@@ -88,17 +88,15 @@ export async function transferPort(): Promise<AttachmentTransferPort> {
 // attachments-edit back-importing any orchestration module (no cycle).
 setAttachmentEditPortLoader(transferPort);
 
-/** A user must explicitly restart queued work after direct connectivity returns. */
-export class AttachmentP2PUnavailable extends Error {}
+/** Thrown before Begin when the session is not established; the row waits for it. */
+export class AttachmentSessionUnavailable extends Error {}
 
-export function attachmentP2PReady(): boolean {
-  const connection = connectionStore.get();
+/** Uploads can run as soon as the session is established and not being re-checked. */
+export function attachmentSessionReady(): boolean {
   const session = liveSession();
-  const transportReady = !p2pEnabled() || connection.sessionTransport === "p2p";
-  return transportReady && !connection.transportSwitching
-    && !!session?.isConnected() && !session.isChecking?.();
+  return !!session?.isConnected() && !session.isChecking?.();
 }
 
-export function requireAttachmentP2P(): void {
-  if (!attachmentP2PReady()) throw new AttachmentP2PUnavailable("P2P connection required");
+export function requireAttachmentSession(): void {
+  if (!attachmentSessionReady()) throw new AttachmentSessionUnavailable("session not established");
 }

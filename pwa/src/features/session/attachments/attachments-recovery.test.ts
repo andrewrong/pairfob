@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { NO_OPERATION_CAPABILITIES } from "../../../lib/operations";
 import type { LiveSession, PairResult } from "../../../lib/protocol/client";
 import type { AttachmentJournalRecord } from "../../../lib/attachment-journal-codec";
-import { setPhase, setSessionTransport } from "../../connection/connection-store";
+import { setPhase } from "../../connection/connection-store";
 import {
   advertisedAgentKinds,
   applyCapabilities,
@@ -134,7 +134,7 @@ function grantUpload(): void {
 }
 
 function bringScopeLive(scope: AttachmentScope): void {
-  setPhase("live"); setSessionTransport("p2p");
+  setPhase("live");
   setCredential({ daemonId: scope.daemonId } as unknown as PairResult);
   attachLiveSession({ tag: `session-${scope.daemonId}` } as unknown as LiveSession);
   selectPane(scope.paneId);

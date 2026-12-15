@@ -111,14 +111,14 @@ function fakeFile(name: string, bytes: number, type: string): File {
 const KiB = 1024;
 
 /**
- * Seed the guided pane's tray. `p2p` scenes show every state the reader can
- * meet with a direct connection up; the relay scene shows fresh picks waiting
- * for one. Returns the draft text (it holds the in-body path).
+ * Seed the guided pane's tray. `ready` shows every state the reader can
+ * meet with the session up; `waiting` shows fresh picks waiting
+ * for it. Returns the draft text (it holds the in-body path).
  */
-export function seedAttachmentTray(variant: "p2p" | "relay"): string {
+export function seedAttachmentTray(variant: "ready" | "waiting"): string {
   const scope = { daemonId: currentDaemonId(), paneId: PANE };
   const key = attachmentScopeKey(scope);
-  if (variant === "relay") {
+  if (variant === "waiting") {
     adoptIncoming(key, scope, [
       fakeFile("whiteboard.jpg", 2400 * KiB, "image/jpeg"),
       fakeFile("trace.log", 180 * KiB, "text/plain"),
@@ -134,10 +134,10 @@ export function seedAttachmentTray(variant: "p2p" | "relay"): string {
   ]);
   const body = pathFor("error-screenshot.png");
   patchItem(key, inBody, { status: "committed", acknowledged: 640 * KiB, path: body, inserted: true,
-    compressionReason: "preserved", transferTransport: "p2p", stageTimings: { hashing: 12, sending: 840, commit: 30 } });
+    compressionReason: "preserved", stageTimings: { hashing: 12, sending: 840, commit: 30 } });
   patchItem(key, ready, { status: "committed", acknowledged: 610 * KiB, path: pathFor("whiteboard.jpg"),
     size: 610 * KiB, originalBytes: 2400 * KiB, compressionReason: "compressed", compressionChanged: true,
-    outputWidth: 2048, outputHeight: 1536, transferTransport: "p2p" });
+    outputWidth: 2048, outputHeight: 1536 });
   patchItem(key, uploading, { status: "uploading", acknowledged: 7 * KiB, transferPhase: "sending",
     speedBps: 320 * KiB, etaSeconds: 1 });
   patchItem(key, failed, { status: "error", errorText: attachT("err.expired") });

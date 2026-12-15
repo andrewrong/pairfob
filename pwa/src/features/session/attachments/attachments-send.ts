@@ -7,8 +7,8 @@
  */
 import { composeDraft, composeStore } from "../compose-store";
 import { sessionStore } from "../session-store";
-import { attachmentP2PReady, currentAttachmentScope } from "./attachments-context";
-import { subscribeAttachmentP2P } from "./attachments-connection";
+import { attachmentSessionReady, currentAttachmentScope } from "./attachments-context";
+import { subscribeAttachmentSession } from "./attachments-connection";
 import { removeItem } from "./attachments-controller";
 import { attachmentScopeKey, attachmentsStore } from "./attachments-store";
 import { summarizeForSend } from "./attachments-tray-model";
@@ -28,19 +28,19 @@ export type SendAttachmentsState = {
   pending: number;
   /** Mean progress 0–100 of the pending ones (100 when none). */
   pendingPercent: number;
-  /** Attachments that cannot finish without the reader (failed, paused, waiting for P2P). */
+  /** Attachments that cannot finish without the reader (failed, paused, waiting for the session). */
   blocked: number;
   /** Display names of the blocked ones, for the "not finished" prompt. */
   blockedNames: readonly string[];
   /** True when every blocked item is only waiting for a direct connection. */
-  waitingP2P: boolean;
+  waitingSession: boolean;
   /** Items in the tray. */
   total: number;
 };
 
 const EMPTY: SendAttachmentsState = Object.freeze({
   readyPaths: Object.freeze([]), pending: 0, pendingPercent: 100, blocked: 0,
-  blockedNames: Object.freeze([]), waitingP2P: false, total: 0,
+  blockedNames: Object.freeze([]), waitingSession: false, total: 0,
 });
 
 let cached: SendAttachmentsState = EMPTY;
@@ -55,7 +55,7 @@ export function sendAttachmentsState(): SendAttachmentsState {
     cachedSignature = "";
     return EMPTY;
   }
-  const summary = summarizeForSend(items, { p2pReady: attachmentP2PReady(), draft: composeDraft() });
+  const summary = summarizeForSend(items, { sessionReady: attachmentSessionReady(), draft: composeDraft() });
   const signature = JSON.stringify(summary);
   if (signature === cachedSignature) return cached;
   cachedSignature = signature;
@@ -77,7 +77,7 @@ export function subscribeSendAttachments(listener: () => void): () => void {
   const stops = [
     attachmentsStore.subscribe(listener),
     subscribeTrayState(listener),
-    subscribeAttachmentP2P(listener),
+    subscribeAttachmentSession(listener),
     sessionStore.subscribe(listener),
     composeStore.subscribe(listener),
   ];
@@ -94,7 +94,7 @@ export function markAttachmentsSent(): void {
   }
 }
 
-/** Retry failed / resume paused items; connect P2P when that is what they wait for. */
+/** Retry failed / resume paused items; . */
 export function retryBlockedAttachments(): void {
   const scope = currentAttachmentScope();
   if (scope) void continueBlocked(scope);
@@ -104,7 +104,7 @@ export function retryBlockedAttachments(): void {
 export function dropBlockedAttachments(): void {
   const scope = currentAttachmentScope();
   if (!scope) return;
-  discardAttachments(scope, blockedRowIds(attachmentScopeKey(scope), attachmentP2PReady()));
+  discardAttachments(scope, blockedRowIds(attachmentScopeKey(scope), attachmentSessionReady()));
 }
 
 /**

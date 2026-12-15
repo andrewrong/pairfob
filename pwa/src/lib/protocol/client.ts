@@ -11,10 +11,6 @@ export {
   type UploadWriteInput,
 } from "./attachments.ts";
 export {
-  directFailureDiagnostic,
-  type DirectFailureDiagnostic,
-} from "./direct-peer.ts";
-export {
   MAX_HANDSHAKE_QUEUE,
   enqueueHandshakeFrame,
   heartbeatPayload,
@@ -50,8 +46,6 @@ export {
   type DeviceSummary,
   type LiveSession,
   type SessionEvent,
-  type FinishedP2PAttemptObservation,
-  type P2PAttemptObservation,
 } from "./session-ws.ts";
 export {
   MEDIA_CHUNK_BYTES,

@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import type { AttachmentItem } from "./attach-model";
 import { inBody, keepsOriginal, summarizeForSend, trayActions, trayPhase, type TrayContext } from "./attachments-tray-model";
 
-const READY: TrayContext = { p2pReady: true, draft: "" };
-const RELAY: TrayContext = { p2pReady: false, draft: "" };
+const READY: TrayContext = { sessionReady: true, draft: "" };
+const NOT_READY: TrayContext = { sessionReady: false, draft: "" };
 const PATH = "/repo/.pairfob/attachments/aa/shot.png";
 
 function item(patch: Partial<AttachmentItem> = {}): AttachmentItem {
@@ -20,19 +20,19 @@ describe("tray phase", () => {
     expect(trayPhase(item({ status: "uploading" }), READY)).toBe("uploading");
     expect(trayPhase(item({ status: "preparing" }), READY)).toBe("processing");
     expect(trayPhase(item({ status: "cancelling" }), READY)).toBe("processing");
-    expect(trayPhase(item({ status: "queued", scheduled: true }), RELAY)).toBe("processing");
+    expect(trayPhase(item({ status: "queued", scheduled: true }), NOT_READY)).toBe("processing");
     expect(trayPhase(item({ status: "error", recoverable: true }), READY)).toBe("paused");
     expect(trayPhase(item({ status: "error" }), READY)).toBe("failed");
     expect(trayPhase(item({ status: "error", recoverable: true, cancelIntent: true }), READY)).toBe("failed");
     expect(trayPhase(item({ status: "cancelled" }), READY)).toBe("failed");
   });
 
-  test("a fresh queued row waits for P2P; a restored one waits for the reader", () => {
-    expect(trayPhase(item(), RELAY)).toBe("waiting");
-    expect(trayPhase(item({ transferPhase: "waiting-p2p" }), RELAY)).toBe("waiting");
+  test("a fresh queued row waits for the session; a restored one waits for the reader", () => {
+    expect(trayPhase(item(), NOT_READY)).toBe("waiting");
+    expect(trayPhase(item({ transferPhase: "queued" }), NOT_READY)).toBe("waiting");
     expect(trayPhase(item(), READY)).toBe("processing");
     expect(trayPhase(item({ restored: true }), READY)).toBe("paused");
-    expect(trayPhase(item({ restored: true }), RELAY)).toBe("paused");
+    expect(trayPhase(item({ restored: true }), NOT_READY)).toBe("paused");
   });
 });
 
@@ -50,7 +50,7 @@ describe("action bar", () => {
   const facts = { hasHandle: false };
 
   test("lists only what applies, the recovery step first", () => {
-    expect(trayActions(item(), RELAY, facts)).toEqual(["connect", "preview", "remove"]);
+    expect(trayActions(item(), NOT_READY, facts)).toEqual(["preview", "remove"]);
     expect(trayActions(item({ status: "error", recoverable: true }), READY, { hasHandle: true }))
       .toEqual(["resume", "preview", "remove"]);
     expect(trayActions(item({ status: "error", errorText: "boom" }), READY, facts)).toEqual(["retry", "preview", "remove"]);
@@ -61,13 +61,13 @@ describe("action bar", () => {
 
   test("images offer the other quality only while settled and not in the body", () => {
     const image = item({ kind: "image", name: "a.jpg", mime: "image/jpeg", compressionMode: "smart" });
-    expect(trayActions(image, RELAY, facts)).toContain("toOriginal");
-    expect(trayActions({ ...image, compressionMode: "original" }, RELAY, facts)).toContain("toSmart");
+    expect(trayActions(image, NOT_READY, facts)).toContain("toOriginal");
+    expect(trayActions({ ...image, compressionMode: "original" }, NOT_READY, facts)).toContain("toSmart");
     expect(trayActions({ ...image, status: "uploading" }, READY, facts)).not.toContain("toOriginal");
     const ready = { ...image, status: "committed" as const, path: PATH };
     expect(trayActions(ready, READY, facts)).toEqual(["preview", "toBody", "toOriginal", "remove"]);
     const body = { ...ready, inserted: true };
-    expect(trayActions(body, { p2pReady: true, draft: PATH }, facts)).toEqual(["preview", "fromBody", "remove"]);
+    expect(trayActions(body, { sessionReady: true, draft: PATH }, facts)).toEqual(["preview", "fromBody", "remove"]);
   });
 
   test("the retired text & detail intent reads as the original", () => {
@@ -83,9 +83,9 @@ describe("send summary", () => {
       item({ localId: "2", status: "committed", path: "/w/a.txt", inserted: true }),
       item({ localId: "3", status: "committed", path: "/w/c.txt" }),
     ];
-    expect(summarizeForSend(rows, { p2pReady: true, draft: "see /w/a.txt" })).toEqual({
+    expect(summarizeForSend(rows, { sessionReady: true, draft: "see /w/a.txt" })).toEqual({
       readyPaths: ["/w/b.txt", "/w/c.txt"], pending: 0, pendingPercent: 100,
-      blocked: 0, blockedNames: [], waitingP2P: false, total: 3,
+      blocked: 0, blockedNames: [], waitingSession: false, total: 3,
     });
   });
 
@@ -96,15 +96,15 @@ describe("send summary", () => {
       item({ localId: "3", status: "error", name: "trace.log" }),
     ];
     const summary = summarizeForSend(rows, READY);
-    expect(summary).toMatchObject({ pending: 2, pendingPercent: 25, blocked: 1, blockedNames: ["trace.log"], waitingP2P: false });
+    expect(summary).toMatchObject({ pending: 2, pendingPercent: 25, blocked: 1, blockedNames: ["trace.log"], waitingSession: false });
   });
 
-  test("waitingP2P only when every blocked row just needs the connection", () => {
-    expect(summarizeForSend([item({ name: "a" }), item({ localId: "b", name: "b" })], RELAY))
-      .toMatchObject({ blocked: 2, waitingP2P: true });
-    expect(summarizeForSend([item({ name: "a" }), item({ localId: "b", status: "error" })], RELAY))
-      .toMatchObject({ blocked: 2, waitingP2P: false });
-    expect(summarizeForSend([item({ restored: true })], RELAY)).toMatchObject({ blocked: 1, waitingP2P: false });
+  test("waitingSession only when every blocked row just needs the connection", () => {
+    expect(summarizeForSend([item({ name: "a" }), item({ localId: "b", name: "b" })], NOT_READY))
+      .toMatchObject({ blocked: 2, waitingSession: true });
+    expect(summarizeForSend([item({ name: "a" }), item({ localId: "b", status: "error" })], NOT_READY))
+      .toMatchObject({ blocked: 2, waitingSession: false });
+    expect(summarizeForSend([item({ restored: true })], NOT_READY)).toMatchObject({ blocked: 1, waitingSession: false });
   });
 });
 

@@ -6,7 +6,7 @@ import { NO_OPERATION_CAPABILITIES } from "../../lib/operations";
 import { LAST_AGENT_KIND_KEY } from "./operation-ui";
 import { setLang } from "../../lib/i18n";
 import { attachLiveSession, liveSession, setCredential } from "../computers/catalog-store";
-import { setNetworkOnline, setPhase, setSessionTransport } from "../connection/connection-store";
+import { setNetworkOnline, setPhase } from "../connection/connection-store";
 import { applyCapabilities, setOperationBusy } from "./capabilities-store";
 import { dashboardStore, replaceAgentsFromSnapshot } from "../dashboard/catalog-store";
 import { setDefaultTermMode } from "../settings/preferences-store";
@@ -165,7 +165,7 @@ describe("a created pane opens through the normal pane-open path", () => {
 
   test("new conversations use the safe Control fallback for Auto before P2P is active", async () => await act(async () => {
     boot();
-    setSessionTransport("relay");
+
     setDefaultTermMode("auto");
 
     const created = startNewConversation();
@@ -333,7 +333,7 @@ afterEach(() => {
   setFullTerminal(false);
   resetTrace();
   setOperationBusy(false);
-  setSessionTransport("relay");
+
   setDefaultTermMode("auto");
   localStorage.removeItem(LAST_AGENT_KIND_KEY);
   resetGenerationsForTests();

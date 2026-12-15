@@ -1,17 +1,13 @@
 import { isPhone } from "../../app/viewport";
-import { connectionStore } from "../connection/connection-store";
 import { isAgentChat, isFullTerminal, openPaneId } from "./session-store";
 import { resolveTermMode, type ActiveTermMode, type TermMode } from "../../lib/terminal-mode";
 import { paneTermMode, setPaneTermMode } from "../settings/preferences-store";
 import { canEnterAgentChat, enterAgentChat, leaveAgentChat } from "./chat/agent-chat-controller";
 import { enterFullTerminal, leaveFullTerminal } from "./full-terminal/full-terminal";
-import { fullTerminalSupported } from "./full-terminal/full-terminal-loader";
 
 export function resolvedPaneTermMode(preference: TermMode = paneTermMode(openPaneId())): ActiveTermMode {
-  const p2p = connectionStore.get().sessionTransport === "p2p";
   return resolveTermMode(preference, {
-    p2p,
-    fullTerminalAvailable: p2p && fullTerminalSupported(),
+    fullTerminalAvailable: false,
     phone: isPhone(),
     agentAvailable: canEnterAgentChat(),
   });

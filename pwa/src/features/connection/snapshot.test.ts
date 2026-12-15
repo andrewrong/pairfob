@@ -4,7 +4,7 @@ import type { LiveSession } from "../../lib/protocol/session-types";
 import type { PairResult } from "../../lib/protocol/client";
 import { attachLiveSession, liveSession, setCredential } from "../computers/catalog-store";
 import { setScreen } from "../../app/navigation-store";
-import { noteRelayRtt, setSessionTransport } from "./connection-store";
+import { noteRelayRtt } from "./connection-store";
 import { applySnapshot, dashboardStore, resetDashboard, setRefreshBusy } from "../dashboard/catalog-store";
 import { adoptDaemonPreferences, preferencesStore } from "../settings/preferences-store";
 import { batch } from "../../shared/model/domain-store";
@@ -73,7 +73,7 @@ beforeEach(() => {
   batch(() => {
     setCredential(pair);
     noteRelayRtt(null);
-    setSessionTransport("relay");
+
   });
   attachLiveSession(session);
 });

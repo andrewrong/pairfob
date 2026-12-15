@@ -18,10 +18,7 @@ import { resetLayouts } from "../dashboard/layout-store";
 import { clearCapabilities, setOperationBusy } from "../operations/capabilities-store";
 import { attachLiveSession } from "../computers/catalog-store";
 import {
-  noteP2PAttempt,
   noteRelayRtt,
-  setSessionTransport,
-  setTransportSwitching,
 } from "./connection-store";
 import { resetDashboard } from "../dashboard/catalog-store";
 import { resetRuntime } from "./runtime-store";
@@ -39,9 +36,6 @@ export function retireLiveDomains(): void {
   attachLiveSession(null);
   resetRuntime();
   noteRelayRtt(null);
-  setSessionTransport("relay");
-  noteP2PAttempt(null);
-  setTransportSwitching(false);
   // Capabilities fail closed: an absent advertisement is a refused operation.
   clearCapabilities();
   setOperationBusy(false);
