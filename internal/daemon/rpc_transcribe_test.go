@@ -281,7 +281,7 @@ func TestTranscribeAudioRejectsBadUpload(t *testing.T) {
 		t.Fatalf("uncommitted err=%v, want conflict", err)
 	}
 
-	text, _ := uploadAudio(t, client, 11, "text/plain", []byte("not audio"))
+	text, _ := uploadAudio(t, client, 11, "image/png", []byte("not audio"))
 	if _, err := transcribeRPC(client, text); err == nil || err.Error() != "invalid_argument" {
 		t.Fatalf("non-audio err=%v, want invalid_argument", err)
 	}

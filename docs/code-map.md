@@ -69,7 +69,8 @@ Tailnet gateway 提供 v2 控制平面；不改变 v1 envelope、SPAKE、HKDF �
 | `engine.go`、`engine_runtime.go` | Engine、稳定 daemon ID、运行时配置 |
 | `pairing.go` | SPAKE2+ 配对槽、一次性 ticket、SAS、设备准入 |
 | `session*.go` | 已建立会话、DeviceHello、心跳、发送优先级 |
-| `rpc*.go` | RPC 解密、校验、分派、读写、工作区和上传 |
+| `rpc*.go` | RPC 解密、校验、分派、读写、工作区 |
+| `upload*.go`、`rpc_upload.go` | 截图/录音上传：WorkspaceUpload*V2 五个 op，按 `uploadEntry` 顺序收块，Commit 校验 SHA-256；`TranscribeAudio` 用 `uploads.lookup` 取已提交录音 |
 | `operations.go` | 变更 `operation_id` 记录；未知结果只能刷新 |
 
 ### 其余 Go 包
@@ -82,7 +83,7 @@ Tailnet gateway 提供 v2 控制平面；不改变 v1 envelope、SPAKE、HKDF �
 | `internal/mux` | 仅用于测试的进程内 frame 路由器 |
 | `internal/state` | 0600 原子 JSON：身份、设备、操作记录和遗留 relay 状态 |
 | `internal/admin` | 本机 Unix socket 管理 API |
-| `internal/workspace` | 文件边界、Git、媒体和附件 |
+| `internal/workspace` | 文件边界、Git 和附件落盘（`attach.go`：`os.Root` + 新 UUID 目录 + 临时文件 rename，无按系统拆分的代码） |
 | `internal/pairingqr` | 配对 URL/二维码 payload |
 
 ## TypeScript：PWA

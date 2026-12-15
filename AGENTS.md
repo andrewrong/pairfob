@@ -74,7 +74,7 @@ For code navigation or cross-module changes, start with `docs/code-map.md`.
 | `internal/tailnet` | daemon-hosted PWA and direct frame gateway |
 | `cmd/genvectors` | generate `proto/pairfob-vectors.json` from the Go crypto |
 | `internal/mux` | frame routing; does not touch FWD plaintext |
-| `internal/daemon` | pairing, session, RPC, Poke / runtime monitor, operation ledger |
+| `internal/daemon` | pairing, session, RPC, Poke / runtime monitor, operation ledger, sequential image/audio upload (`upload*.go`, `rpc_upload.go`) |
 | `internal/runtime` | Herdr adapt; Herdr method names must not cross the `Runtime` interface |
 | `internal/envelope` `aeadfwd` `canon` `hkdfk` `spake2plus` `session` | protocol primitives |
 | `pwa/src/lib/protocol` | browser protocol |
