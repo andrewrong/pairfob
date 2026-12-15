@@ -154,18 +154,7 @@ func TestMediaRepairReadRequiresPresentOffsetAndValidRange(t *testing.T) {
 		})
 	}
 
-	t.Run("oversized-length-rejected-before-quota", func(t *testing.T) {
-		// Deplete the disk bucket: a length that reached quota would rate-limit,
-		// but an over-large chunk must be invalid_argument first.
-		_, _, _ = depleteMediaBuckets(t, e, clientRoute(e, c), false)
-		_, err := c.RPC("WorkspaceMediaRead", map[string]any{
-			"handle": handle, "offset": 0, "length": 1 << 20,
-		})
-		if err == nil || err.Error() != "invalid_argument" {
-			t.Fatalf("invalid chunk length must fail before quota: got %v", err)
-		}
-	})
-
+	// Runs before the quota-depleting subtest: depletion leaks into later reads.
 	t.Run("exact-eof-and-past-end", func(t *testing.T) {
 		if _, err := c.RPC("WorkspaceMediaRead", map[string]any{
 			"handle": handle, "offset": 1 << 20, "length": 1,
@@ -176,6 +165,18 @@ func TestMediaRepairReadRequiresPresentOffsetAndValidRange(t *testing.T) {
 			"handle": handle, "offset": 1<<20 + 1, "length": 1,
 		}); err == nil || err.Error() != "invalid_argument" {
 			t.Fatalf("offset past end must be invalid_argument: got %v", err)
+		}
+	})
+
+	t.Run("oversized-length-rejected-before-quota", func(t *testing.T) {
+		// Deplete the disk bucket: a length that reached quota would rate-limit,
+		// but an over-large chunk must be invalid_argument first.
+		_, _, _ = depleteMediaBuckets(t, e, clientRoute(e, c), false)
+		_, err := c.RPC("WorkspaceMediaRead", map[string]any{
+			"handle": handle, "offset": 0, "length": 1 << 20,
+		})
+		if err == nil || err.Error() != "invalid_argument" {
+			t.Fatalf("invalid chunk length must fail before quota: got %v", err)
 		}
 	})
 }
