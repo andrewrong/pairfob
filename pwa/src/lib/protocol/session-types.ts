@@ -115,7 +115,7 @@ export type LiveSession = {
   workspaceUploadCommitV2?: (paneId: string, uploadId: string) => Promise<UploadState>;
   workspaceUploadCancelV2?: (paneId: string, uploadId: string) => Promise<UploadState>;
   /** Optional: transcribe a committed audio upload on the computer; resolves to the text. */
-  transcribeAudio?: (uploadId: string) => Promise<{ text: string }>;
+  transcribeAudio?: (uploadId: string, timing?: { record_ms: number; upload_ms: number }) => Promise<{ text: string }>;
   gitStatus: (paneId: string) => Promise<GitStatus>;
   gitDiff: (paneId: string, path: string, layer: GitLayer) => Promise<GitDiff>;
   gitBranches: (paneId: string) => Promise<GitBranches>;

@@ -247,7 +247,7 @@ func TestRPCSchemaListsExactSurface(t *testing.T) {
 
 	requireExactObjectFields(t, paramsByOp, "AgentInspect", []string{"pane_id", "session"}, []string{"pane_id"})
 	requireExactObjectFields(t, schema.Defs, "agentInspectResult", []string{"status", "manifest_source", "manifest_version", "matched_rule", "fallback_reason", "skipped_reason", "warning", "screen_detection_skipped", "rules"}, []string{"status", "screen_detection_skipped", "rules"})
-	requireExactObject(t, paramsByOp, "TranscribeAudio", []string{"upload_id"})
+	requireExactObjectFields(t, paramsByOp, "TranscribeAudio", []string{"client_timing", "upload_id"}, []string{"upload_id"})
 	requireExactObject(t, schema.Defs, "transcribeAudioResult", []string{"text"})
 	capabilities := []string{
 		"create_conversation", "create_tab", "split_pane", "prompt_agent", "history",

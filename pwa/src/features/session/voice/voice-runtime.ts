@@ -37,6 +37,7 @@ function browserDeps(): VoiceDeps {
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
     now: () => Date.now(),
+    perfNow: () => performance.now(),
     async upload(file) {
       const session = liveSession();
       if (!scope || !session) throw new ProtocolError("disconnected", "连接已断开");
@@ -45,10 +46,10 @@ function browserDeps(): VoiceDeps {
       if (state.state !== "committed") throw new ProtocolError("conflict", "录音上传未完成");
       return state.upload_id;
     },
-    async transcribe(uploadId) {
+    async transcribe(uploadId, timing) {
       const session = liveSession();
       if (!session?.transcribeAudio) throw new ProtocolError("unsupported", "电脑端不支持语音转写");
-      return (await session.transcribeAudio(uploadId)).text;
+      return (await session.transcribeAudio(uploadId, timing)).text;
     },
     insert: insertAtCaret,
     sameScope: () => sameScope(scope, currentAttachmentScope()),
