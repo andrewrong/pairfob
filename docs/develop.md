@@ -75,3 +75,14 @@ roots or `PAIRFOB_ALLOWED_ROOTS`.
 
 Cross-compile downloadable binaries with `./scripts/release.sh` (SemVer from
 `git tag vX.Y.Z`).
+
+## Voice input tracing
+
+Set `PAIRFOB_OTLP_TRACES_ENDPOINT` to a full OTLP/HTTP URL (protobuf), for
+example `http://127.0.0.1:10428/insert/opentelemetry/v1/traces` for the local
+VictoriaTraces. Unset or empty disables export completely. Each
+`TranscribeAudio` call yields `voice.transcribe` with children `phone.record`,
+`phone.upload` (from the phone's `client_timing`) and `typeless.request`; the
+`request.id` attribute equals the `X-Request-Id` sent to typeless. Spans carry
+no transcript, path, device id or URL. Browse them at
+`http://127.0.0.1:10428/select/vmui` filtered by `service=pairfob`.

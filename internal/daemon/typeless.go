@@ -75,21 +75,23 @@ func envFileValue(content, name string) string {
 
 // transcribeFile posts the recording to the typeless endpoint and returns its
 // text. Errors never include the API key.
-func transcribeFile(ctx context.Context, base, key, path string, sleep func(time.Duration)) (string, error) {
+// requestID goes out as X-Request-Id; status is the last HTTP status seen (0
+// when no response arrived).
+func transcribeFile(ctx context.Context, base, key, path, requestID string, sleep func(time.Duration)) (text string, status int, err error) {
 	body, contentType, err := transcribeForm(path)
 	if err != nil {
-		return "", fmt.Errorf("%w: read recording", errTranscribeFailed)
+		return "", 0, fmt.Errorf("%w: read recording", errTranscribeFailed)
 	}
 	// Wait before each retry after a 503 (engine busy); about 23s in total.
 	backoff := [...]time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 8 * time.Second}
 	client := &http.Client{Timeout: transcribeTimeout}
 	for attempt := 0; ; attempt++ {
-		text, busy, err := transcribeOnce(ctx, client, base+transcribePath, key, contentType, body)
+		text, status, busy, err := transcribeOnce(ctx, client, base+transcribePath, key, requestID, contentType, body)
 		if !busy {
-			return text, err
+			return text, status, err
 		}
 		if attempt >= len(backoff) {
-			return "", errTranscribeBusy
+			return "", status, errTranscribeBusy
 		}
 		sleep(backoff[attempt])
 	}
@@ -118,32 +120,33 @@ func transcribeForm(path string) ([]byte, string, error) {
 	return buf.Bytes(), w.FormDataContentType(), nil
 }
 
-func transcribeOnce(ctx context.Context, client *http.Client, url, key, contentType string, body []byte) (text string, busy bool, err error) {
+func transcribeOnce(ctx context.Context, client *http.Client, url, key, requestID, contentType string, body []byte) (text string, status int, busy bool, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
-		return "", false, errTranscribeUnavailable
+		return "", 0, false, errTranscribeUnavailable
 	}
 	req.Header.Set("Content-Type", contentType)
+	req.Header.Set("X-Request-Id", requestID)
 	if key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", false, errTranscribeUnavailable
+		return "", 0, false, errTranscribeUnavailable
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, transcribeMaxBody))
 	if resp.StatusCode == http.StatusServiceUnavailable {
-		return "", true, nil
+		return "", resp.StatusCode, true, nil
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", false, fmt.Errorf("%w: endpoint status %d", errTranscribeFailed, resp.StatusCode)
+		return "", resp.StatusCode, false, fmt.Errorf("%w: endpoint status %d", errTranscribeFailed, resp.StatusCode)
 	}
 	var out struct {
 		Text *string `json:"text"`
 	}
 	if json.Unmarshal(raw, &out) != nil || out.Text == nil {
-		return "", false, fmt.Errorf("%w: malformed response", errTranscribeFailed)
+		return "", resp.StatusCode, false, fmt.Errorf("%w: malformed response", errTranscribeFailed)
 	}
-	return *out.Text, false, nil
+	return *out.Text, resp.StatusCode, false, nil
 }

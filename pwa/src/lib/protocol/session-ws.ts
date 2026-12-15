@@ -402,8 +402,9 @@ class ReconnectingSession implements LiveSession {
     parseUploadStateV2(await this.mutationRPC("WorkspaceUploadCommitV2", withOperationID({ pane_id: paneId, upload_id: uploadId })), uploadId);
   workspaceUploadCancelV2 = async (paneId: string, uploadId: string): Promise<UploadState> =>
     parseUploadStateV2(await this.mutationRPC("WorkspaceUploadCancelV2", withOperationID({ pane_id: paneId, upload_id: uploadId })), uploadId);
-  transcribeAudio = async (uploadId: string): Promise<{ text: string }> => {
-    const result = await this.readRPC("TranscribeAudio", { upload_id: uploadId }, TRANSCRIBE_RPC_TIMEOUT_MS);
+  transcribeAudio = async (uploadId: string, timing?: { record_ms: number; upload_ms: number }): Promise<{ text: string }> => {
+    const params = timing ? { upload_id: uploadId, client_timing: timing } : { upload_id: uploadId };
+    const result = await this.readRPC("TranscribeAudio", params, TRANSCRIBE_RPC_TIMEOUT_MS);
     if (!isRecord(result) || typeof result.text !== "string") throw new ProtocolError("bad_message", "TranscribeAudio 响应格式错误");
     return { text: result.text };
   };

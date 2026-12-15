@@ -6,16 +6,40 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
+
+const clientTimingMaxMS = 600000
+
+// clientTiming is what the phone measured itself; both fields are optional
+// on the wire but must be present together when the object is sent.
+type clientTiming struct {
+	RecordMS *int64 `json:"record_ms"`
+	UploadMS *int64 `json:"upload_ms"`
+}
+
+func (c *clientTiming) valid() bool {
+	if c == nil {
+		return true
+	}
+	for _, v := range []*int64{c.RecordMS, c.UploadMS} {
+		if v == nil || *v < 0 || *v > clientTimingMaxMS {
+			return false
+		}
+	}
+	return true
+}
 
 // rpcTranscribeAudio sends a committed audio upload of this device to the
 // configured typeless endpoint and replies with its text. The recording is
 // deleted afterwards whether or not transcription succeeded.
 func (e *Engine) rpcTranscribeAudio(s *sess, id string, params []byte) {
+	started := time.Now()
 	var p struct {
-		UploadID string `json:"upload_id"`
+		UploadID     string        `json:"upload_id"`
+		ClientTiming *clientTiming `json:"client_timing"`
 	}
-	if badParams(params, &p) || !uploadIDPattern.MatchString(p.UploadID) {
+	if badParams(params, &p) || !uploadIDPattern.MatchString(p.UploadID) || !p.ClientTiming.valid() {
 		e.replyErr(s, id, "invalid_argument", "invalid transcribe request")
 		return
 	}
@@ -34,12 +58,21 @@ func (e *Engine) rpcTranscribeAudio(s *sess, id string, params []byte) {
 		e.replyErr(s, id, code, msg)
 		return
 	}
+	size, mime := recordingInfo(entry, path)
 	sleep := e.transcribeSleep
 	if sleep == nil {
 		sleep = time.Sleep
 	}
-	text, err := transcribeFile(context.Background(), base, transcribeAPIKey(), path, sleep)
+	requestID := newRequestID()
+	reqStart := time.Now()
+	text, status, err := transcribeFile(context.Background(), base, transcribeAPIKey(), path, requestID, sleep)
+	reqEnd := time.Now()
 	_ = os.Remove(path) // only the text is kept; delete before replying
+	e.exportTranscribeTrace(transcribeTrace{
+		timing: p.ClientTiming, started: started, reqStart: reqStart, reqEnd: reqEnd,
+		requestID: requestID, status: status, bytes: size, mime: mime,
+		chars: utf8.RuneCountInString(text), err: err,
+	})
 	switch {
 	case err == nil:
 		e.reply(s, id, map[string]any{"text": text})
@@ -50,6 +83,20 @@ func (e *Engine) rpcTranscribeAudio(s *sess, id string, params []byte) {
 	default:
 		e.replyErr(s, id, "transcribe_failed", "transcription failed")
 	}
+}
+
+func recordingInfo(entry *uploadEntry, path string) (int64, string) {
+	entry.mu.Lock()
+	mime := strings.ToLower(entry.mime)
+	entry.mu.Unlock()
+	if i := strings.IndexByte(mime, ';'); i >= 0 {
+		mime = strings.TrimSpace(mime[:i])
+	}
+	var size int64
+	if st, err := os.Stat(path); err == nil {
+		size = st.Size()
+	}
+	return size, mime
 }
 
 // claimRecording validates that the entry is a committed audio upload and

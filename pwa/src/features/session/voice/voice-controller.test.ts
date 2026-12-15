@@ -13,6 +13,8 @@ type Rig = {
   draft: { text: string; caret: number };
   uploads: File[];
   transcribed: string[];
+  timings: unknown[];
+  perf: number;
   stoppedTracks: number;
   timers: Map<number, { fn: () => void; ms: number }>;
   recorder: RecorderLike | null;
@@ -34,6 +36,8 @@ beforeEach(() => {
     draft: { text: "hello world", caret: 5 },
     uploads: [],
     transcribed: [],
+    timings: [],
+    perf: 0,
     stoppedTracks: 0,
     timers: new Map(),
     recorder: null,
@@ -65,8 +69,9 @@ beforeEach(() => {
     setTimeout: (fn, ms) => { const id = nextTimer++; rig.timers.set(id, { fn, ms }); return id; },
     clearTimeout: (handle) => { rig.timers.delete(handle as number); },
     now: () => clock++,
-    upload: async (file) => { rig.uploads.push(file); return "12345678-1234-4234-8234-123456789abc"; },
-    transcribe: async (uploadId) => { rig.transcribed.push(uploadId); return rig.transcribeResult(); },
+    perfNow: () => rig.perf,
+    upload: async (file) => { rig.uploads.push(file); rig.perf += 300; return "12345678-1234-4234-8234-123456789abc"; },
+    transcribe: async (uploadId, timing) => { rig.transcribed.push(uploadId); rig.timings.push(timing); return rig.transcribeResult(); },
     insert: (text) => {
       rig.draft.text = rig.draft.text.slice(0, rig.draft.caret) + text + rig.draft.text.slice(rig.draft.caret);
       return true;
@@ -91,6 +96,16 @@ describe("voice inserts transcript", () => {
     expect(rig.draft.text).toBe("hello你好 world");
     expect(rig.controller.state().phase).toBe("idle");
     expect(rig.controller.state().notice).toBeNull();
+  });
+
+  // covers: A5
+  test("transcribe receives the measured record and upload milliseconds", async () => {
+    rig.perf = 100;
+    await rig.controller.toggle();
+    rig.perf = 1600;
+    await rig.controller.toggle();
+    await flush();
+    expect(rig.timings).toEqual([{ record_ms: 1500, upload_ms: 300 }]);
   });
 
   test("a transcript that arrives after the pane changed is dropped", async () => {

@@ -182,6 +182,10 @@ type Engine struct {
 	// time.Sleep. Tests inject a recorder instead of waiting.
 	transcribeSleep func(time.Duration)
 
+	// otlp exports TranscribeAudio traces; nil (the default) means disabled.
+	otlpOnce sync.Once
+	otlp     *otlpExporter
+
 	AutoAdmit  bool // explicit development/test injection
 	DirectMux  bool // Tailscale gateway owns v2 control-plane routing.
 	Banner     io.Writer

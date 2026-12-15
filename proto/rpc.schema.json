@@ -1940,7 +1940,16 @@
                 "type": "object",
                 "required": ["upload_id"],
                 "properties": {
-                  "upload_id": { "$ref": "#/$defs/uploadId" }
+                  "upload_id": { "$ref": "#/$defs/uploadId" },
+                  "client_timing": {
+                    "type": "object",
+                    "required": ["record_ms", "upload_ms"],
+                    "properties": {
+                      "record_ms": { "type": "integer", "minimum": 0, "maximum": 600000 },
+                      "upload_ms": { "type": "integer", "minimum": 0, "maximum": 600000 }
+                    },
+                    "additionalProperties": false
+                  }
                 },
                 "additionalProperties": false
               }
