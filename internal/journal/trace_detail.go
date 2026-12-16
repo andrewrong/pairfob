@@ -74,6 +74,8 @@ func traceParserFor(ref Ref) traceParser {
 		return parseCodexTrace
 	case "claude":
 		return parseClaudeTrace
+	case "agy":
+		return parseAgyTrace
 	default:
 		return parseGrokTrace
 	}

@@ -90,6 +90,7 @@ type Reader struct {
 	ClaudeRoot string
 	GrokRoot   string
 	PiRoot     string
+	AgyRoot    string
 
 	// ClaudeRoots and CodexRoots are searched after ClaudeRoot and CodexRoot.
 	ClaudeRoots []string
@@ -128,6 +129,7 @@ func NewDefault() *Reader {
 	if codexRoot == "" {
 		codexRoot = filepath.Join(home, ".codex")
 	}
+	agyRoot := filepath.Join(home, ".gemini", "antigravity-cli")
 	grokRoot := os.Getenv("GROK_HOME")
 	if grokRoot == "" {
 		grokRoot = filepath.Join(home, ".grok")
@@ -143,7 +145,7 @@ func NewDefault() *Reader {
 	// cmd/pairfob refuses a bad value at start; a bad one here adds no roots.
 	claudeRoots, _ := ParseRoots("PAIRFOB_CLAUDE_ROOTS", os.Getenv("PAIRFOB_CLAUDE_ROOTS"))
 	codexRoots, _ := ParseRoots("PAIRFOB_CODEX_ROOTS", os.Getenv("PAIRFOB_CODEX_ROOTS"))
-	return &Reader{CodexRoot: codexRoot, ClaudeRoot: claudeRoot, GrokRoot: grokRoot, PiRoot: piRoot, ClaudeRoots: claudeRoots, CodexRoots: codexRoots}
+	return &Reader{CodexRoot: codexRoot, ClaudeRoot: claudeRoot, GrokRoot: grokRoot, PiRoot: piRoot, AgyRoot: agyRoot, ClaudeRoots: claudeRoots, CodexRoots: codexRoots}
 }
 
 func (r *Reader) Supports(ref Ref) bool {
@@ -159,6 +161,8 @@ func (r *Reader) Supports(ref Ref) bool {
 		return r.CodexRoot != ""
 	case ref.Source == "herdr:claude" && ref.Agent == "claude":
 		return r.ClaudeRoot != ""
+	case ref.Source == "herdr:antigravity_cli" && ref.Agent == "agy":
+		return r.AgyRoot != ""
 	case ref.Source == "herdr:grok" && ref.Agent == "grok":
 		return r.GrokRoot != ""
 	default:
@@ -208,6 +212,8 @@ func (r *Reader) Read(ref Ref, cursor *string, limit int) (Page, error) {
 		parse = parseCodex
 	case "claude":
 		parse = newClaudeParser()
+	case "agy":
+		parse = parseAgy
 	}
 	return readPage(path, ref, offset, limit, parse)
 }
@@ -243,6 +249,8 @@ func (r *Reader) transcriptPathBase(ref Ref, refreshMissing bool) (string, strin
 		path, base, err = r.findTranscript(ref.Agent, ref.Value, refreshMissing)
 	case "pi":
 		path, err = r.findPiTranscript(ref, refreshMissing)
+	case "agy":
+		path, err = findAgyTranscript(r.AgyRoot, ref.Value)
 	default:
 		path, err = findGrokTranscript(r.GrokRoot, ref.Value)
 	}

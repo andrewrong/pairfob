@@ -70,6 +70,8 @@ func (r *Reader) ReadTrace(ref Ref, cursor *string, limit int) (TracePage, error
 		parse = parseCodexTrace
 	case "claude":
 		parse = parseClaudeTrace
+	case "agy":
+		parse = parseAgyTrace
 	}
 	if cursor == nil {
 		if page, ok := r.cachedTracePage(path, limit); ok {
