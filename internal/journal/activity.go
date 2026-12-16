@@ -42,6 +42,8 @@ func (r *Reader) ReadActivity(ref Ref) Activity {
 	case "codex", "claude":
 	case "pi":
 		base = filepath.Join(r.PiRoot, "sessions")
+	case "agy":
+		base = filepath.Join(r.AgyRoot, "brain")
 	default:
 		base = filepath.Join(r.GrokRoot, "sessions")
 	}
@@ -142,6 +144,8 @@ func activityLine(agent string, line []byte) bool {
 		parse = parseCodexTrace
 	case "claude":
 		parse = parseClaudeTrace
+	case "agy":
+		parse = parseAgyTrace
 	}
 	for _, event := range parse(line) {
 		// Codex injects AGENTS.md and environment context as user messages.

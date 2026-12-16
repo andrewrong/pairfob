@@ -32,7 +32,7 @@ func (e *Engine) TraceCheck() ([]admin.TracePane, error) {
 func traceAgent(names ...string) string {
 	for _, name := range names {
 		switch name {
-		case "claude", "codex", "pi", "grok":
+		case "claude", "codex", "pi", "grok", "agy":
 			return name
 		}
 	}
