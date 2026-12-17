@@ -243,7 +243,7 @@ describe("async prompt results stay on the originating request", () => {
     // herd card), and the agent chat unmounted.
     expect(app.querySelector(".page")).toBeTruthy();
     expect([...app.querySelectorAll(".herd-list .card-main")]).toHaveLength(1);
-    expect([...app.querySelectorAll(".herd-list .card-name")].map((el) => el.textContent)).toEqual(["codex"]);
+    expect([...app.querySelectorAll(".herd-list .card-name")].map((el) => el.textContent)).toEqual(["demo"]);
     expect(app.querySelector(".agent-chat-root")).toBeNull();
   }));
 
