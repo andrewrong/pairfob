@@ -68,7 +68,7 @@ describe("pane object menu model", () => {
 
   test("the sheet title follows the grouping the reader is looking at", () => {
     const nameless = agent("p2", { paneLabel: undefined });
-    expect(paneMenuModel({ agent: nameless, ...plain }).title).toBe("Two");
+    expect(paneMenuModel({ agent: nameless, ...plain }).title).toBe("project");
     const grouped = paneMenuModel({
       agent: nameless, agents: [nameless], listGroup: "space", pinned: false, createTab: false,
     });

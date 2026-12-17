@@ -72,8 +72,8 @@ describe("dashboard mapping", () => {
     const agents = mapSnapshotAgents(snapshot);
     expect(agentTitle(agents[0])).toBe("auth pane");
     expect(agentMeta(agents[0])).toBe("claude · pairfob");
-    expect(agentTitle(agents[1])).toBe("Relay");
-    expect(agentMeta(agents[1])).toBe("codex · custom");
+    expect(agentTitle(agents[1])).toBe("custom");
+    expect(agentMeta(agents[1])).toBe("codex");
     expect(statusLabel("blocked")).toBe("等你");
     expect(statusLabel("unknown")).toBe("未知");
     expect(statusLabel("unknown")).not.toBe("");
@@ -169,13 +169,13 @@ describe("dashboard mapping", () => {
     expect(agentMeta(agent)).toBe("claude · pairfob");
   });
 
-  test("a named workspace wins over a terminal title when the pane has no name", () => {
+  test("the cwd dir wins over a differently named workspace when the pane has no name", () => {
     const [agent] = mapSnapshotAgents({
       workspaces: [{ workspace_id: "w1", label: "修复登录问题", cwd: "/repo/pairfob" }],
       panes: [{ pane_id: "p1", workspace_id: "w1", agent: "claude", agent_status: "idle", terminal_title: "Fix auth timeout" }],
     });
-    expect(agentTitle(agent)).toBe("修复登录问题");
-    expect(agentMeta(agent)).toBe("claude · pairfob");
+    expect(agentTitle(agent)).toBe("pairfob");
+    expect(agentMeta(agent)).toBe("claude");
   });
 
   test("herd signature changes for every snapshot field that changes visible UI", () => {
@@ -365,6 +365,8 @@ describe("dashboard mapping", () => {
       { key: "状态", value: "等你" },
       { key: "Agent", value: "codex" },
       { key: "路径", value: "/tmp/custom", kind: "path" },
+      { key: "工作区", value: "Relay" },
+      { key: "标签页", value: "relay" },
     ]);
     expect(agentDetailRows(agents[0], agents).map((row) => row.value).join(" ")).not.toContain("w1:p1");
   });
@@ -384,12 +386,12 @@ describe("dashboard mapping", () => {
       workspaces: [{ workspace_id: "w1", label: "修复登录问题", cwd: "/repo/pairfob" }],
       panes: [{ pane_id: "p1", workspace_id: "w1", agent: "claude", agent_status: "idle", terminal_title: "Fix auth timeout" }],
     });
-    expect(agentTitle(named)).toBe("修复登录问题");
+    expect(agentTitle(named)).toBe("pairfob");
     expect(agentDetailRows(named)).toEqual(expect.arrayContaining([
       { key: "路径", value: "/repo/pairfob", kind: "path" },
       { key: "任务", value: "Fix auth timeout" },
     ]));
-    expect(agentDetailRows(named).some((row) => row.key === "工作区")).toBe(false);
+    expect(agentDetailRows(named).some((row) => row.key === "工作区")).toBe(true);
   });
 
   test("machine terminal titles and default tab names stay out of the details", () => {
@@ -401,5 +403,33 @@ describe("dashboard mapping", () => {
     const rows = agentDetailRows(pane);
     expect(rows.map((row) => row.value)).not.toContain("zsh");
     expect(rows.some((row) => row.key === "标签页")).toBe(false);
+  });
+});
+
+describe("pane label titles", () => {
+  const one = (pane: Record<string, unknown>, workspaceLabel = "foreman") =>
+    mapSnapshotAgents({
+      workspaces: [{ workspace_id: "w1", label: workspaceLabel, cwd: "/repo/foreman" }],
+      panes: [{ pane_id: "p1", workspace_id: "w1", agent: "claude", agent_status: "idle", ...pane }],
+    })[0];
+
+  test("pane label equal to cwd dir wins over workspace label", () => {
+    // covers: A1
+    const agent = one({ cwd: "/repo/freshrss-rsshub", label: "freshrss-rsshub" });
+    expect(agentTitle(agent)).toBe("freshrss-rsshub");
+  });
+
+  test("no pane label falls back to cwd dir before workspace label", () => {
+    // covers: A2
+    const agent = one({ cwd: "/repo/freshrss-rsshub" });
+    expect(agentTitle(agent)).toBe("freshrss-rsshub");
+  });
+
+  test("machine pane labels are still ignored", () => {
+    // covers: A3
+    for (const label of ["claude", "terminal", "会话", "/repo/x", "me@host"]) {
+      const agent = one({ cwd: "/repo/x", label });
+      expect(agentTitle(agent)).toBe("x");
+    }
   });
 });

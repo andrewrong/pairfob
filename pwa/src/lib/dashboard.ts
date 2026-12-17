@@ -164,14 +164,12 @@ function placeLabel(agent: AgentCard): string {
 }
 
 function conversationLabel(agent: AgentCard): string {
-  const workspace = agent.workspaceLabel?.trim();
-  if (!workspace) return "";
   const dir = cwdName(agent.cwd);
-  if (dir && same(workspace, dir)) return "";
-  return workspace;
+  if (dir) return same(dir, agent.workspaceLabel) ? "" : dir;
+  return agent.workspaceLabel?.trim() ?? "";
 }
 
-function looksLikeMachineTitle(text: string, agent: AgentCard): boolean {
+function looksLikeMachineTitle(text: string, agent: AgentCard, allowPlace = false): boolean {
   const lower = text.toLowerCase();
   if (MACHINE_TITLES.has(lower)) return true;
   if (agent.agent && lower === agent.agent.trim().toLowerCase()) return true;
@@ -187,8 +185,8 @@ function looksLikeMachineTitle(text: string, agent: AgentCard): boolean {
   if (/^[^@\s]+@\S+/.test(text)) return true;
   if (text.includes("/") && !/\s/.test(text) && text.split("/").length >= 2) return true;
   if (agent.cwd && same(text, agent.cwd)) return true;
-  if (same(text, cwdName(agent.cwd)) || same(text, agent.workspaceLabel)) return true;
-  return false;
+  if (allowPlace) return false;
+  return same(text, cwdName(agent.cwd)) || same(text, agent.workspaceLabel);
 }
 
 const OSC_STATUS = /^(?:[-–—•]\s*)?(?:Thinking|Waiting for response|Waiting|Working|Running)[.…]*\s*(?:[-–—]\s*)?/i;
@@ -228,7 +226,7 @@ function whoLabel(agent: AgentCard): string {
 
 export function agentTitle(agent: AgentCard, group: ListGroup = "flat"): string {
   const named = cleanOscTitle(agent.paneLabel?.trim() ?? "", agent);
-  if (named && !looksLikeMachineTitle(named, agent)) return named;
+  if (named && !looksLikeMachineTitle(named, agent, true)) return named;
   if (group !== "space") {
     const conversation = conversationLabel(agent);
     if (conversation) return conversation;
