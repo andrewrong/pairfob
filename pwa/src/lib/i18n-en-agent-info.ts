@@ -33,5 +33,9 @@ export const enAgentInfo: Record<keyof typeof zhAgentInfo, string> = {
   "promptProgress.recorded": "Receipt of this input is confirmed in the task history",
   "promptProgress.blocked": "The agent needs your confirmation. Check the terminal prompt.",
   "promptProgress.stalled": "Submitted, but processing has not been observed. Check the terminal; do not resend.",
+  "promptProgress.slashStuck": "The slash command is still in the input box and has not run",
+  "promptProgress.slashSent": "Slash command sent; local commands do not show as processing",
+  "promptProgress.slashUnknown": "Cannot confirm whether the slash command ran. Check the terminal",
+  "promptProgress.slashEnter": "Press Enter again",
   "promptProgress.unknown": "Delivery is not confirmed. Syncing status; do not resend.",
 };

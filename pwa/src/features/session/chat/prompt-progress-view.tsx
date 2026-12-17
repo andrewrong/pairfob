@@ -4,11 +4,13 @@ import { useDashboard } from "../../dashboard/hooks";
 import { agentFromDashboardSnapshot } from "../agents";
 import { t } from "../../../lib/i18n";
 import { applyTrace, chatSnapshot } from "./trace-store";
+import { pressSlashEnter } from "./slash-check";
 import { observedPromptActivity, promptProgressMessage } from "./prompt-progress";
 
 export function PromptProgressView() {
   const progress = useChat().promptProgress;
-  const agent = agentFromDashboardSnapshot(useDashboard(), useSession().paneId);
+  const paneId = useSession().paneId;
+  const agent = agentFromDashboardSnapshot(useDashboard(), paneId);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!progress || progress.phase !== "submitted") return;
@@ -22,5 +24,11 @@ export function PromptProgressView() {
     }
   }, [progress, agent]);
   const message = promptProgressMessage(progress, agent, now);
-  return message ? <p className="empty-sub" role="status" aria-live="polite" data-prompt-progress="">{t(message)}</p> : null;
+  if (!message) return null;
+  return (
+    <p className="empty-sub" role="status" aria-live="polite" data-prompt-progress="">
+      {t(message)}
+      {progress?.slash === "stuck" ? <> <button type="button" className="btn" onClick={() => void pressSlashEnter(paneId)}>{t("promptProgress.slashEnter")}</button></> : null}
+    </p>
+  );
 }

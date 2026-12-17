@@ -11,6 +11,9 @@ export function promptProgressMessage(progress: Readonly<PromptProgress> | null,
   if (!progress || !agent || agentObservationKey(agent) !== progress.owner) return null;
   if (progress.phase === "sending") return "promptProgress.sending" as const;
   if (agent.status === "blocked") return "promptProgress.blocked" as const;
+  if (progress.slash === "stuck") return "promptProgress.slashStuck" as const;
+  if (progress.slash === "sent") return "promptProgress.slashSent" as const;
+  if (progress.slash === "unreadable") return "promptProgress.slashUnknown" as const;
   if (progress.phase === "unknown") return "promptProgress.unknown" as const;
   if (progress.phase === "recorded") return "promptProgress.recorded" as const;
   if (progress.phase === "processing") return "promptProgress.processing" as const;

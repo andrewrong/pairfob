@@ -13,12 +13,15 @@ import { createDomain, detach, type Immutable } from "../../../shared/model/doma
 export type AgentTraceLoadState = "cold" | "loading" | "ready" | "error";
 
 export type PromptProgressPhase = "sending" | "submitted" | "processing" | "recorded" | "unknown";
+export type SlashState = "stuck" | "sent" | "unreadable";
 export type PromptProgress = {
   owner: string;
   startedAt: number;
   phase: PromptProgressPhase;
   baselineStatus: AgentStatus;
   baselineSeq?: number;
+  /** Result of the one-shot pane check of a slash prompt. */
+  slash?: SlashState;
 };
 /** One earlier session of the pane's chain; never merged with another session or cached. */
 export type OlderSegment = {
