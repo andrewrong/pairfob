@@ -1,4 +1,5 @@
 import { createPromptProgress } from "./prompt-progress";
+import { startSlashCheck } from "./slash-check";
 import { capabilityEnabled, operationBusy } from "../../operations/capabilities-store";
 import {
   applyTrace,
@@ -718,6 +719,7 @@ export async function submitAgentPrompt(): Promise<void> {
         applyTrace({ promptProgress: { ...progress, phase: "submitted" } });
       haptic(8);
       paintPromptOwner();
+      void startSlashCheck(session, owner.draftScope.paneId, owner.text, progress);
       await refreshAgentTrace();
     }
   } catch (error) {

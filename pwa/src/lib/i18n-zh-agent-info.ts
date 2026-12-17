@@ -32,5 +32,9 @@ export const zhAgentInfo = {
   "promptProgress.recorded": "已在任务记录中确认收到本次输入",
   "promptProgress.blocked": "Agent 正在等待你的确认，请查看终端提示",
   "promptProgress.stalled": "已提交，但尚未观察到处理开始。可查看终端确认，请勿重复发送。",
+  "promptProgress.slashStuck": "斜杠命令还在输入框里，没有执行",
+  "promptProgress.slashSent": "斜杠命令已发送，本地命令不会显示处理中",
+  "promptProgress.slashUnknown": "无法确认斜杠命令是否执行，请看终端",
+  "promptProgress.slashEnter": "再按一次回车",
   "promptProgress.unknown": "发送结果尚未确认，正在同步状态；请勿重复发送。",
 } as const;
