@@ -2,5 +2,5 @@
 # go.mod's toolchain line matches this file; Node and Bun match .github/workflows/ci.yml.
 [tools]
 go = "1.27.5"
-node = "24"
+node = "26.15.1"
 bun = "1.4.2"
