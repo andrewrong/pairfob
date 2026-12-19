@@ -1,10 +1,14 @@
-import { beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeEach, expect, test } from "bun:test";
 import "../../../../test-support/boot-dom";
 import { captureTraceViewport, restoreTraceViewport } from "./viewport";
 
 function rect(top: number, height: number): DOMRect {
   return { top, bottom: top + height, left: 0, right: 300, width: 300, height, x: 0, y: top, toJSON() {} };
 }
+
+afterAll(() => {
+  document.body.innerHTML = '<main id="app"></main>';
+});
 
 beforeEach(() => {
   document.body.innerHTML = `<div id="stream">
