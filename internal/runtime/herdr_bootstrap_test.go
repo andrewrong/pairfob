@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"errors"
 	"net"
 	"os"
 	"os/exec"
@@ -106,6 +107,49 @@ func TestEnsureHerdrServerTimesOutWithoutClaimingSuccess(t *testing.T) {
 	if err == nil || availability.Started || !strings.Contains(err.Error(), "did not become ready") {
 		t.Fatalf("availability=%+v error=%v", availability, err)
 	}
+}
+
+// covers: A1
+func TestHerdrStartupDirectoryIgnoresWorkingDirectory(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Chdir(t.TempDir())
+
+	if got := launchedStartupDirectory(t); got != home {
+		t.Fatalf("startupDir=%q want HOME %q", got, home)
+	}
+}
+
+// covers: A2
+func TestHerdrStartupDirectoryFallsBackToRoot(t *testing.T) {
+	for name, home := range map[string]string{"empty HOME": "", "relative HOME": "relative/home"} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("HOME", home)
+			t.Chdir(t.TempDir())
+
+			if got := launchedStartupDirectory(t); got != "/" {
+				t.Fatalf("startupDir=%q want /", got)
+			}
+		})
+	}
+}
+
+// launchedStartupDirectory returns the directory EnsureServer hands to the
+// launcher when no Herdr server is listening.
+func launchedStartupDirectory(t *testing.T) string {
+	t.Helper()
+	herdr := NewHerdr(shortTestSocket(t))
+	herdr.TerminalBinary = writeTerminalFixture(t, "exit 0\n")
+	stopped := errors.New("launch captured")
+	var startupDir string
+	herdr.launchServer = func(_ context.Context, _, dir, _ string) (<-chan error, error) {
+		startupDir = dir
+		return nil, stopped
+	}
+	if _, err := herdr.EnsureServer(context.Background()); !errors.Is(err, stopped) {
+		t.Fatalf("error=%v", err)
+	}
+	return startupDir
 }
 
 func TestSystemdHerdrArgsCreateIndependentSocketScopedUnit(t *testing.T) {

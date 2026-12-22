@@ -119,14 +119,14 @@ func herdrSocketNeedsServer(socket string) (bool, error) {
 	return false, err
 }
 
+// herdrStartupDirectory never uses the working directory: under a keeper it can
+// be a release directory that is later removed. An empty result would make the
+// child inherit it, so the fallback is the root directory.
 func herdrStartupDirectory() string {
-	if cwd, err := os.Getwd(); err == nil && filepath.IsAbs(cwd) {
-		return cwd
-	}
 	if home, err := os.UserHomeDir(); err == nil && filepath.IsAbs(home) {
 		return home
 	}
-	return ""
+	return "/"
 }
 
 func launchPersistentHerdrServer(ctx context.Context, binary, startupDir, socket string) (<-chan error, error) {
