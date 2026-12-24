@@ -120,7 +120,11 @@ describe("connection diagnostics report", () => {
     mac.state.failure = null;
     mac.reconnect();
     await mac.readConfig();
-    expect(times(mac.sent[1])).toEqual([first]);
+    // The unsent record again, plus the outcome of the failed attempt.
+    expect(mac.sent[1]?.map((record) => [record.at, record.event, record.code])).toEqual([
+      [first, "session_open", undefined],
+      [first, "diag_report", "other"],
+    ]);
     expect(sessionStorage.getItem(MARKER)).toBe(String(first));
   });
 

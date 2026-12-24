@@ -83,7 +83,7 @@ func diagnosticBool(value any) (string, bool) {
 func diagnosticLine(raw json.RawMessage, now time.Time) (string, error) {
 	var record map[string]any
 	if err := json.Unmarshal(raw, &record); err != nil || record == nil {
-		return "", errors.New("record is not an object")
+		return "", errors.New("invalid record")
 	}
 	ms, ok := record["at"].(float64)
 	if !ok || ms < float64(now.Add(-maxDiagnosticAge).UnixMilli()) || ms > float64(now.Add(maxDiagnosticSkew).UnixMilli()) {
@@ -113,8 +113,18 @@ func (e *Engine) rpcReportConnectionDiagnostics(s *sess, id string, params json.
 	var p struct {
 		Records []json.RawMessage `json:"records"`
 	}
-	if badParams(params, &p) || p.Records == nil || len(p.Records) > maxDiagnosticRecords {
-		e.replyErr(s, id, "invalid_argument", "invalid diagnostics params")
+	bad := badParams(params, &p) || p.Records == nil
+	// reason is one of a fixed set of words: the log never carries what was sent.
+	reject := func(reason string) {
+		log.Printf("phone diag rejected device=%s records=%d reason=%s", s.deviceID, len(p.Records), reason)
+		e.replyErr(s, id, "invalid_argument", "invalid diagnostics params: "+reason)
+	}
+	if bad {
+		reject("bad_params")
+		return
+	}
+	if len(p.Records) > maxDiagnosticRecords {
+		reject("too_many")
 		return
 	}
 	now := time.Now()
@@ -122,7 +132,8 @@ func (e *Engine) rpcReportConnectionDiagnostics(s *sess, id string, params json.
 	for i, raw := range p.Records {
 		line, err := diagnosticLine(raw, now)
 		if err != nil {
-			e.replyErr(s, id, "invalid_argument", err.Error())
+			// "invalid at", "invalid <known field>" or "invalid record".
+			reject(strings.ReplaceAll(err.Error(), " ", "_"))
 			return
 		}
 		lines[i] = line

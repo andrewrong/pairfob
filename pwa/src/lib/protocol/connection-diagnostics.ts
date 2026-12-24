@@ -39,7 +39,8 @@ const TOKENS = new Set((
   "relay p2p new checking connected completed disconnected failed closed connecting open closing " +
   "heartbeat_timeout timeout cancelled offline daemon_replaced bad_frame bad_message backpressure " +
   "kicked revoked expired denied not_ready closed ws_open_failed wrong_protocol error other " +
-  "page_load navigate reload back_forward prerender chrome_ios firefox_ios edge_ios safari chrome"
+  "page_load navigate reload back_forward prerender chrome_ios firefox_ios edge_ios safari chrome " +
+  "diag_report ok invalid_argument unknown_op too_large reconnecting"
 ).split(" "));
 // Vite's immutable bundle name identifies the executing PWA, including records
 // kept across a refresh onto a newer release. Never persist the full module URL.

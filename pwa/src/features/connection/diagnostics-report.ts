@@ -1,9 +1,11 @@
 /**
  * Hands the phone's unreported connection diagnostics to the computer, once per
- * established session. Best effort: a failed report is silent and is not
- * retried; the next session sends the same records again.
+ * established session. Best effort: a failed report is not retried and shows no
+ * UI; the next session sends the same records again. Every attempt leaves a
+ * diag_report record, so its outcome reaches the computer with a later report.
  */
-import { connectionDiagnostics } from "../../lib/protocol/connection-diagnostics";
+import { connectionDiagnostics, recordConnectionDiagnostic } from "../../lib/protocol/connection-diagnostics";
+import { ProtocolError } from "../../lib/protocol/errors";
 import type { LiveSession } from "../../lib/protocol/session-types";
 
 /**
@@ -51,8 +53,10 @@ export async function reportDiagnostics(session: LiveSession, enabled: boolean):
   if (!records.length) return;
   try {
     await session.reportConnectionDiagnostics(records);
-  } catch {
+  } catch (error) {
+    recordConnectionDiagnostic({ event: "diag_report", code: error instanceof ProtocolError ? error.code : "other" });
     return;
   }
+  recordConnectionDiagnostic({ event: "diag_report", code: "ok" });
   advanceMarker(Math.max(...records.map((record) => record.at)));
 }
