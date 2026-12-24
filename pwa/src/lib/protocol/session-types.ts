@@ -1,3 +1,4 @@
+import type { ConnectionDiagnostic } from "./connection-diagnostics.ts";
 import type { RecoveryClock } from "./recovery-diagnostics";
 import type { AgentInspection } from "../agent-inspect";
 import type {
@@ -83,6 +84,8 @@ export type LiveSession = {
   createTab: (params: CreateTabInput) => Promise<CreatedPaneResult>;
   splitPane: (params: SplitPaneInput) => Promise<CreatedPaneResult>;
   promptAgent: (params: PromptAgentInput) => Promise<PromptAgentResult>;
+  /** Optional: absent on mocks; call only when GetConfig advertises connection_diagnostics. */
+  reportConnectionDiagnostics?: (records: ConnectionDiagnostic[]) => Promise<unknown>;
   history: (paneId: string, cursor?: string | null, limit?: number) => Promise<unknown>;
   agentTrace: (paneId: string, cursor?: string | null, limit?: number, sessionIndex?: number) => Promise<AgentTracePage>;
   agentTraceDetail: (paneId: string, detailRef: string) => Promise<AgentTraceDetail>;

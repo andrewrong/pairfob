@@ -238,6 +238,8 @@ func (e *Engine) dispatch(s *sess, id, op string, params json.RawMessage) {
 	switch op {
 	case "Ping":
 		e.rpcPing(s, id, params)
+	case "ReportConnectionDiagnostics":
+		e.rpcReportConnectionDiagnostics(s, id, params)
 	case "AgentInspect":
 		e.rpcAgentInspect(s, id, params)
 	case "GetConfig":

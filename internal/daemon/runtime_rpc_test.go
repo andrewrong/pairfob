@@ -90,7 +90,7 @@ func TestRuntimeRPCNewOperationsAndDeduplication(t *testing.T) {
 		t.Fatalf("unexpected config: %s", configRaw)
 	}
 	capabilities, ok := config["capabilities"].(map[string]any)
-	if !ok || len(capabilities) != 18 || capabilities["agent_trace_sessions"] != true || capabilities["create_conversation"] != true || capabilities["zoom_pane"] != true || capabilities["upload_file"] != true || capabilities["upload_file_v2"] != true || capabilities["worktrees"] != nil || capabilities["layout"] != nil {
+	if !ok || len(capabilities) != 19 || capabilities["agent_trace_sessions"] != true || capabilities["create_conversation"] != true || capabilities["zoom_pane"] != true || capabilities["upload_file"] != true || capabilities["upload_file_v2"] != true || capabilities["worktrees"] != nil || capabilities["layout"] != nil {
 		t.Fatalf("unexpected capability contract: %s", configRaw)
 	}
 
@@ -251,13 +251,13 @@ func TestGetConfigTracksRecoveringRuntimeAvailability(t *testing.T) {
 	}
 	offline := decodeResult(t, offlineRaw)
 	offlineCapabilities := offline["capabilities"].(map[string]any)
-	if offline["runtime"] != "offline" || len(offlineCapabilities) != 18 {
+	if offline["runtime"] != "offline" || len(offlineCapabilities) != 19 {
 		t.Fatalf("offline config did not fail closed: %s", offlineRaw)
 	}
 	for capability, available := range offlineCapabilities {
-		// agent_trace_sessions describes the daemon's own chain, not the runtime.
+		// agent_trace_sessions and connection_diagnostics describe the daemon itself, not the runtime.
 		// transcribe_audio describes the local transcription endpoint.
-		if capability != "agent_trace_sessions" && capability != "transcribe_audio" && available != false {
+		if capability != "agent_trace_sessions" && capability != "transcribe_audio" && capability != "connection_diagnostics" && available != false {
 			t.Fatalf("offline capability %s remained available: %s", capability, offlineRaw)
 		}
 	}

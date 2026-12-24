@@ -27,7 +27,8 @@ func TestGetConfigFieldsStable(t *testing.T) {
 	}
 	caps, _ := got["capabilities"].(map[string]any)
 	wantCaps := []string{
-		"agent_inspect", "agent_trace_sessions", "create_conversation", "create_tab", "create_worktree",
+		"agent_inspect", "agent_trace_sessions", "connection_diagnostics", "create_conversation", "create_tab",
+		"create_worktree",
 		"delete_file", "history", "list_worktrees", "open_worktree", "prompt_agent", "rename_file",
 		"resize_pane", "split_pane", "swap_pane", "transcribe_audio", "upload_file", "upload_file_v2", "zoom_pane",
 	}
@@ -43,4 +44,17 @@ func sortedKeys(m map[string]any) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+func TestGetConfigAdvertisesConnectionDiagnostics(t *testing.T) {
+	// covers: A3
+	_, client := runtimeRPCClient(t, runtime.NewFake())
+	raw, err := client.RPC("GetConfig", map[string]any{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	caps, _ := decodeResult(t, raw)["capabilities"].(map[string]any)
+	if caps["connection_diagnostics"] != true {
+		t.Fatalf("connection_diagnostics = %v, want true", caps["connection_diagnostics"])
+	}
 }

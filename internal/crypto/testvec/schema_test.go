@@ -81,7 +81,7 @@ func TestRPCSchemaListsExactSurface(t *testing.T) {
 		"WorkspaceOpen", "WorkspaceList", "WorkspaceRead", "WorkspaceUploadBeginV2", "WorkspaceUploadWriteV2", "WorkspaceUploadStatusV2", "WorkspaceUploadCommitV2", "WorkspaceUploadCancelV2", "WorkspaceRename", "WorkspaceDelete", "GitStatus", "GitDiff", "GitBranches",
 		"CreateWorktree", "OpenWorktree", "ResizePane", "SwapPane", "ZoomPane",
 		"TerminalOpen", "TerminalInput", "TerminalResize", "TerminalScroll", "TerminalClose",
-		"TranscribeAudio",
+		"TranscribeAudio", "ReportConnectionDiagnostics",
 	}
 	if got := schema.Defs["request"].Properties["op"].Enum; !slices.Equal(got, wantOps) {
 		t.Fatalf("RPC op surface\n got: %q\nwant: %q", got, wantOps)
@@ -208,7 +208,7 @@ func TestRPCSchemaListsExactSurface(t *testing.T) {
 		"create_conversation", "create_tab", "split_pane", "prompt_agent", "history",
 		"list_worktrees", "create_worktree", "open_worktree", "resize_pane", "swap_pane", "zoom_pane",
 	}
-	requireExactObjectFields(t, schema.Defs, "capabilities", append(slices.Clone(capabilities), "agent_inspect", "rename_file", "delete_file", "upload_file", "upload_file_v2", "agent_trace_sessions", "transcribe_audio"), capabilities)
+	requireExactObjectFields(t, schema.Defs, "capabilities", append(slices.Clone(capabilities), "agent_inspect", "rename_file", "delete_file", "upload_file", "upload_file_v2", "agent_trace_sessions", "transcribe_audio", "connection_diagnostics"), capabilities)
 
 	// Upload surface: only the V2 ops remain; the state def reports the 128 KiB
 	// chunk bound and the write carries the matching base64 payload bound.
@@ -363,5 +363,43 @@ func TestRPCSchemaListsExactSurface(t *testing.T) {
 	}
 	if got := schema.Defs["listWorktreesResult"].Properties["worktrees"].Items.Ref; got != "#/$defs/worktreeItem" {
 		t.Errorf("worktree items ref = %q", got)
+	}
+}
+
+func TestRPCSchemaReportConnectionDiagnostics(t *testing.T) {
+	// covers: A3
+	raw, err := os.ReadFile(filepath.Join(moduleRoot(t), "proto", "rpc.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Defs map[string]schemaNode `json:"$defs"`
+	}
+	if err := json.Unmarshal(raw, &schema); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(schema.Defs["request"].Properties["op"].Enum, "ReportConnectionDiagnostics") {
+		t.Fatal("ReportConnectionDiagnostics is not an op")
+	}
+	var params schemaNode
+	for _, clause := range schema.Defs["request"].AllOf {
+		if clause.If != nil && clause.Then != nil && clause.If.Properties["op"].Const == "ReportConnectionDiagnostics" {
+			params = clause.Then.Properties["params"]
+		}
+	}
+	if got := sortedPropertyNames(params.Properties); !slices.Equal(got, []string{"records"}) || !slices.Equal(params.Required, []string{"records"}) {
+		t.Fatalf("params fields=%q required=%q", got, params.Required)
+	}
+	if ref := params.Properties["records"].Items; ref == nil || ref.Ref != "#/$defs/connectionDiagnostic" {
+		t.Fatalf("records items = %v", ref)
+	}
+	record := schema.Defs["connectionDiagnostic"]
+	want := []string{
+		"at", "browser", "buffered_bytes", "channel_state", "code", "connect_id", "elapsed_ms", "event", "hidden",
+		"ice_state", "nav_type", "peer_state", "pending_rpcs", "pong_wait_ms", "pwa_asset", "reason", "recovery_elapsed_ms",
+		"recovery_id", "route_id", "standalone", "transport", "ws_clean", "ws_code",
+	}
+	if got := sortedPropertyNames(record.Properties); !slices.Equal(got, want) {
+		t.Fatalf("connectionDiagnostic fields\n got: %q\nwant: %q", got, want)
 	}
 }

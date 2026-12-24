@@ -14,6 +14,7 @@ import { FRIENDLY_ERROR } from "../../lib/notices";
 import { parseRuntimeOperationsConfig } from "../../lib/operations";
 import type { LiveSession, PairResult } from "../../lib/protocol/client";
 import { herdConfigIsCurrent, nextHerdConfigRequest } from "./generations";
+import { reportDiagnostics } from "./diagnostics-report";
 
 export type RuntimeObservationPorts = {
   saveCredential(pair: PairResult): Promise<void>;
@@ -85,6 +86,7 @@ export async function refreshHerdConfig(ports: RuntimeObservationPorts): Promise
       endIdentityRead();
     });
     if (!acceptedStillCurrent(request, session, ports)) return false;
+    void reportDiagnostics(session, operations.capabilities.connection_diagnostics);
     if (credential && hostname && credential.hostname !== hostname) {
       const updated = { ...credential, hostname, lastSeen: Math.floor(Date.now() / 1000) };
       setCredential(updated);
