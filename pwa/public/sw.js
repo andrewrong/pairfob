@@ -40,12 +40,11 @@ async function cacheSuccessful(request, response) {
 }
 
 async function cacheShellResponse(request, response) {
-  if (!response.ok || response.type !== "basic") return response;
+  if (!response.ok || response.type !== "basic") return;
   const cache = await caches.open(CACHE);
   const assets = shellAssetPaths(await response.clone().text());
   if (assets.length) await cache.addAll(assets);
-  await cache.put(request, response.clone());
-  return response;
+  await cache.put(request, response);
 }
 
 async function cacheFirst(request) {
@@ -56,16 +55,19 @@ async function cacheFirst(request) {
 
 async function shellNetworkFirst(event, request, fallback) {
   const cached = await caches.match(request) || await caches.match(fallback);
-  // Cache referenced hashed assets before publishing a newer HTML shell, so an
-  // offline load never observes a half-updated app version.
-  const network = fetch(request).then((response) => cacheShellResponse(request, response));
+  const network = fetch(request);
+  // Cache referenced hashed assets before storing a newer HTML shell, so an
+  // offline load never observes a half-updated app version. Only the stored
+  // copy waits for them: the page gets the shell as soon as it arrives, or a
+  // bundle slower than the grace period would leave it on the old release.
+  const stored = network.then((response) => cacheShellResponse(request, response.clone()));
+  event.waitUntil(stored.catch(() => undefined));
   if (!cached) return network.catch(() => Response.error());
   let timer;
   const grace = new Promise((resolve) => { timer = setTimeout(() => resolve(null), SHELL_NETWORK_GRACE_MS); });
   const fresh = await Promise.race([network.catch(() => null), grace]);
   clearTimeout(timer);
   if (fresh?.ok) return fresh;
-  event.waitUntil(network.catch(() => undefined));
   return cached;
 }
 

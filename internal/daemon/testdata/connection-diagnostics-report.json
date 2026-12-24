@@ -1,0 +1,204 @@
+{
+  "records": [
+    {
+      "at": 1800000000000,
+      "event": "page_load",
+      "nav_type": "other",
+      "browser": "chrome_ios",
+      "hidden": false,
+      "standalone": false
+    },
+    {
+      "at": 1800000000001,
+      "event": "recovery_start",
+      "recovery_id": 1,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000002,
+      "event": "connect_start",
+      "transport": "relay",
+      "connect_id": 1,
+      "elapsed_ms": 0,
+      "recovery_id": 1,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000003,
+      "event": "ws_open",
+      "transport": "relay",
+      "connect_id": 1,
+      "elapsed_ms": 0,
+      "recovery_id": 1,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000004,
+      "event": "route_bound",
+      "transport": "relay",
+      "connect_id": 1,
+      "elapsed_ms": 0,
+      "recovery_id": 1,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000005,
+      "event": "hello_verified",
+      "transport": "relay",
+      "connect_id": 1,
+      "elapsed_ms": 0,
+      "recovery_id": 1,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000006,
+      "event": "session_established",
+      "transport": "relay",
+      "connect_id": 1,
+      "elapsed_ms": 0,
+      "recovery_id": 1,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000007,
+      "event": "session_open",
+      "transport": "relay",
+      "channel_state": "open",
+      "route_id": "02020202020202020202020202020202",
+      "buffered_bytes": 0,
+      "pending_rpcs": 0,
+      "pong_wait_ms": 0,
+      "hidden": false
+    },
+    {
+      "at": 1800000000008,
+      "event": "session_ready",
+      "transport": "relay",
+      "connect_id": 1,
+      "elapsed_ms": 0,
+      "recovery_id": 1,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000009,
+      "event": "recovery_ready",
+      "recovery_id": 1,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000010,
+      "event": "diag_report",
+      "code": "invalid_argument"
+    },
+    {
+      "at": 1800000000011,
+      "event": "transport_closed",
+      "reason": "websocket_closed",
+      "transport": "relay",
+      "channel_state": "closed",
+      "route_id": "02020202020202020202020202020202",
+      "buffered_bytes": 0,
+      "pending_rpcs": 0,
+      "pong_wait_ms": 0,
+      "recovery_id": 1,
+      "recovery_elapsed_ms": 0,
+      "hidden": false
+    },
+    {
+      "at": 1800000000012,
+      "event": "disconnect",
+      "reason": "websocket_closed",
+      "transport": "relay",
+      "code": "disconnected",
+      "channel_state": "closed",
+      "route_id": "02020202020202020202020202020202",
+      "buffered_bytes": 0,
+      "pending_rpcs": 0,
+      "pong_wait_ms": 0,
+      "recovery_id": 1,
+      "recovery_elapsed_ms": 0,
+      "hidden": false
+    },
+    {
+      "at": 1800000000013,
+      "event": "recovery_start",
+      "recovery_id": 2,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000014,
+      "event": "connect_start",
+      "transport": "relay",
+      "connect_id": 2,
+      "elapsed_ms": 0,
+      "recovery_id": 2,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000015,
+      "event": "ws_open",
+      "transport": "relay",
+      "connect_id": 2,
+      "elapsed_ms": 0,
+      "recovery_id": 2,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000016,
+      "event": "route_bound",
+      "transport": "relay",
+      "connect_id": 2,
+      "elapsed_ms": 0,
+      "recovery_id": 2,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000017,
+      "event": "hello_verified",
+      "transport": "relay",
+      "connect_id": 2,
+      "elapsed_ms": 0,
+      "recovery_id": 2,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000018,
+      "event": "session_established",
+      "transport": "relay",
+      "connect_id": 2,
+      "elapsed_ms": 0,
+      "recovery_id": 2,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000019,
+      "event": "session_open",
+      "transport": "relay",
+      "channel_state": "open",
+      "route_id": "02020202020202020202020202020202",
+      "buffered_bytes": 0,
+      "pending_rpcs": 0,
+      "pong_wait_ms": 0,
+      "hidden": false
+    },
+    {
+      "at": 1800000000020,
+      "event": "session_ready",
+      "transport": "relay",
+      "connect_id": 2,
+      "elapsed_ms": 0,
+      "recovery_id": 2,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000021,
+      "event": "recovery_ready",
+      "recovery_id": 2,
+      "recovery_elapsed_ms": 0
+    },
+    {
+      "at": 1800000000022,
+      "event": "view_committed"
+    }
+  ]
+}

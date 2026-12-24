@@ -15,7 +15,12 @@ export const socketPair = {
   psk: new Uint8Array(32).fill(9), fp: fingerprint16(pk), endpointOrigin: "https://pairfob.test",
 } as PairResult;
 
+export type RPCRequest = { id: string; op: string; params: Record<string, unknown> };
+export type RPCReply = { ok: true; result: unknown } | { ok: false; error: { code: string; message: string } };
+
 export class SessionSocket extends EventTarget {
+  /** A test may answer RPCs itself; null leaves the default Ping echo. */
+  static respond: ((request: RPCRequest) => RPCReply | null) | null = null;
   static OPEN = 1;
   static hold: HoldStage = "none";
   static instances: SessionSocket[] = [];
@@ -61,7 +66,8 @@ export class SessionSocket extends EventTarget {
     if (this.established) {
       const req = JSON.parse(new TextDecoder().decode(this.recv.open(this.route, frame.payload)));
       this.operations.push(req.op);
-      const payload = this.out.seal(this.route, new TextEncoder().encode(JSON.stringify({ v: 1, id: req.id, ok: true, result: { t_ms: req.params.t_ms } })));
+      const reply = SessionSocket.respond?.(req) ?? { ok: true, result: { t_ms: req.params.t_ms } };
+      const payload = this.out.seal(this.route, new TextEncoder().encode(JSON.stringify({ v: 1, id: req.id, ...reply })));
       this.reply("ping", { ...frame, payload }); return;
     }
     const body = parseJSON(frame);

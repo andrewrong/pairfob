@@ -1,6 +1,9 @@
 package daemon
 
 import (
+	"encoding/json"
+	"fmt"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -98,9 +101,12 @@ func TestReportConnectionDiagnosticsRejectsBadRecords(t *testing.T) {
 			t.Errorf("%s: err = %v, want invalid_argument", name, err)
 		}
 	}
-	if got := phoneDiagLines(logs.String()); len(got) != 0 {
-		t.Fatalf("a rejected batch was logged: %q", got[:1])
+	for _, line := range phoneDiagLines(logs.String()) {
+		if !strings.HasPrefix(line, "phone diag rejected ") {
+			t.Fatalf("a record of a rejected batch was logged: %q", line)
+		}
 	}
+	logs.Reset()
 
 	// The bounds themselves are accepted.
 	full := make([]any, 200)
@@ -132,5 +138,87 @@ func TestReportConnectionDiagnosticsDropsUnknownFields(t *testing.T) {
 	want := "phone diag device=" + client.DeviceID + " at=" + at.UTC().Format("2006-01-02T15:04:05.000Z07:00") + " event=session_open"
 	if got := phoneDiagLines(logs.String()); len(got) != 1 || got[0] != want {
 		t.Fatalf("log lines = %q, want [%q]", got, want)
+	}
+}
+
+func TestReportConnectionDiagnosticsLogsRejection(t *testing.T) {
+	// covers: A2
+	logs := captureLog(t)
+	_, client := runtimeRPCClient(t, runtime.NewFake())
+	at := time.Now().UnixMilli()
+	good := map[string]any{"at": at, "event": "session_open"}
+	tooMany := make([]any, 201)
+	for i := range tooMany {
+		tooMany[i] = good
+	}
+	cases := []struct {
+		name    string
+		params  map[string]any
+		records int
+		reason  string
+	}{
+		{"records missing", map[string]any{}, 0, "bad_params"},
+		{"unknown param", map[string]any{"records": []any{good}, "private": "secret"}, 1, "bad_params"},
+		{"too many", map[string]any{"records": tooMany}, 201, "too_many"},
+		{"record not an object", map[string]any{"records": []any{good, "secret"}}, 2, "invalid_record"},
+		{"at out of range", map[string]any{"records": []any{map[string]any{"at": 1, "event": "secret"}}}, 1, "invalid_at"},
+		{"bad field", map[string]any{"records": []any{good, map[string]any{"at": at, "event": "session_open", "code": "secret text"}}}, 2, "invalid_code"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			logs.Reset()
+			if _, err := client.RPC("ReportConnectionDiagnostics", c.params); err == nil {
+				t.Fatal("the report was accepted")
+			}
+			want := fmt.Sprintf("phone diag rejected device=%s records=%d reason=%s", client.DeviceID, c.records, c.reason)
+			if got := phoneDiagLines(logs.String()); len(got) != 1 || got[0] != want {
+				t.Fatalf("log lines = %q, want [%q]", got, want)
+			}
+			if strings.Contains(logs.String(), "secret") {
+				t.Fatalf("record content was logged: %q", logs.String())
+			}
+		})
+	}
+}
+
+// The PWA's test produces this file from its real records and report path.
+func TestReportConnectionDiagnosticsAcceptsPhoneFixture(t *testing.T) {
+	// covers: A1
+	logs := captureLog(t)
+	_, client := runtimeRPCClient(t, runtime.NewFake())
+	raw, err := os.ReadFile("testdata/connection-diagnostics-report.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var params struct {
+		Records []map[string]any `json:"records"`
+	}
+	if err := json.Unmarshal(raw, &params); err != nil || len(params.Records) == 0 {
+		t.Fatalf("sample: %d records, err %v", len(params.Records), err)
+	}
+	// Only the times move: the computer accepts recent records.
+	start := time.Now().Add(-time.Hour).UnixMilli()
+	for i, record := range params.Records {
+		record["at"] = start + int64(i)
+	}
+	if _, err := client.RPC("ReportConnectionDiagnostics", map[string]any{"records": params.Records}); err != nil {
+		t.Fatal(err)
+	}
+	lines := phoneDiagLines(logs.String())
+	if len(lines) != len(params.Records) {
+		t.Fatalf("logged %d lines for %d records: %q", len(lines), len(params.Records), lines)
+	}
+	for i, line := range lines {
+		prefix := "phone diag device=" + client.DeviceID + " at="
+		event := fmt.Sprintf(" event=%s", params.Records[i]["event"])
+		if !strings.HasPrefix(line, prefix) || !strings.Contains(line, event) {
+			t.Errorf("line %d = %q, want %s...%s", i, line, prefix, event)
+		}
+		// Every field the phone sends is one the computer writes.
+		for key := range params.Records[i] {
+			if !strings.Contains(line, " "+key+"=") {
+				t.Errorf("line %d = %q, missing %s", i, line, key)
+			}
+		}
 	}
 }

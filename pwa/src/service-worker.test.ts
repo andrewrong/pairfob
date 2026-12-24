@@ -12,11 +12,13 @@ function loadShellStrategy(options: {
   cached: Response;
   fetchImpl: () => Promise<Response>;
   setTimer?: (callback: () => void) => number;
+  addAll?: () => Promise<void>;
+  put?: () => Promise<void>;
 }): ShellStrategy {
   const scope = { location: { origin: "https://pairfob.com" }, addEventListener: () => undefined };
   const caches = {
     match: async () => options.cached,
-    open: async () => ({ addAll: async () => undefined, put: async () => undefined, match: async () => options.cached }),
+    open: async () => ({ addAll: options.addAll || (async () => undefined), put: options.put || (async () => undefined), match: async () => options.cached }),
     keys: async () => [],
     delete: async () => true,
   };
@@ -71,6 +73,29 @@ describe("service worker", () => {
     const response = await strategy({ waitUntil: () => { backgrounded = true; } }, new Request("https://pairfob.com/pair"), "/pair");
     expect(await response.text()).toBe("cached");
     expect(backgrounded).toBeTrue();
+  });
+
+  // covers: A5
+  // After a release the new bundle takes longer than the grace period to
+  // download. The page that has already arrived must still be the one that runs.
+  test("a fresh shell is not held back by the download of its assets", async () => {
+    let stored = false;
+    const strategy = loadShellStrategy({
+      cached: new Response("cached"),
+      fetchImpl: async () => {
+        const response = new Response('<script src="/assets/index-new.js"></script>');
+        Object.defineProperty(response, "type", { value: "basic" });
+        return response;
+      },
+      addAll: () => new Promise<void>(() => undefined),
+      put: async () => { stored = true; },
+      // The grace period ends on a later task, after the network has answered.
+      setTimer: (callback) => { setTimeout(callback, 0); return 1; },
+    });
+    const response = await strategy({ waitUntil: () => undefined }, new Request("https://pairfob.com/"), "/");
+    expect(await response.text()).toContain("index-new.js");
+    // Offline loads still never see a shell whose assets are not cached.
+    expect(stored).toBeFalse();
   });
 
   test("keeps the working cache when shell revalidation returns an error", async () => {
