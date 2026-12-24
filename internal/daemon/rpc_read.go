@@ -36,24 +36,25 @@ func (e *Engine) rpcGetConfig(s *sess, id string, params json.RawMessage) {
 	cancel()
 	uploadOK := describeErr == nil && descriptor.Supports(runtime.FeatureSnapshot)
 	capabilities := map[string]bool{
-		"create_conversation":  descriptor.Supports(runtime.FeatureCreateConversation),
-		"create_tab":           descriptor.Supports(runtime.FeatureCreateTab),
-		"split_pane":           descriptor.Supports(runtime.FeatureSplitPane),
-		"prompt_agent":         descriptor.Supports(runtime.FeaturePromptAgent),
-		"agent_inspect":        descriptor.Supports(runtime.FeatureAgentInspect),
-		"history":              describeErr == nil && (e.Journal != nil || descriptor.Supports(runtime.FeaturePaneRead)),
-		"list_worktrees":       descriptor.Supports(runtime.FeatureWorktreeList),
-		"create_worktree":      descriptor.Supports(runtime.FeatureWorktreeCreate),
-		"open_worktree":        descriptor.Supports(runtime.FeatureWorktreeOpen),
-		"resize_pane":          descriptor.Supports(runtime.FeatureLayoutResize),
-		"swap_pane":            descriptor.Supports(runtime.FeatureLayoutSwap),
-		"zoom_pane":            descriptor.Supports(runtime.FeatureLayoutZoom),
-		"rename_file":          describeErr == nil && descriptor.Supports(runtime.FeatureSnapshot),
-		"delete_file":          describeErr == nil && descriptor.Supports(runtime.FeatureSnapshot),
-		"upload_file":          uploadOK, // legacy key; old pages read it only when upload_file_v2 is absent
-		"upload_file_v2":       uploadOK,
-		"agent_trace_sessions": true,
-		"transcribe_audio":     transcribeEndpoint() != "",
+		"create_conversation":    descriptor.Supports(runtime.FeatureCreateConversation),
+		"create_tab":             descriptor.Supports(runtime.FeatureCreateTab),
+		"split_pane":             descriptor.Supports(runtime.FeatureSplitPane),
+		"prompt_agent":           descriptor.Supports(runtime.FeaturePromptAgent),
+		"agent_inspect":          descriptor.Supports(runtime.FeatureAgentInspect),
+		"history":                describeErr == nil && (e.Journal != nil || descriptor.Supports(runtime.FeaturePaneRead)),
+		"list_worktrees":         descriptor.Supports(runtime.FeatureWorktreeList),
+		"create_worktree":        descriptor.Supports(runtime.FeatureWorktreeCreate),
+		"open_worktree":          descriptor.Supports(runtime.FeatureWorktreeOpen),
+		"resize_pane":            descriptor.Supports(runtime.FeatureLayoutResize),
+		"swap_pane":              descriptor.Supports(runtime.FeatureLayoutSwap),
+		"zoom_pane":              descriptor.Supports(runtime.FeatureLayoutZoom),
+		"rename_file":            describeErr == nil && descriptor.Supports(runtime.FeatureSnapshot),
+		"delete_file":            describeErr == nil && descriptor.Supports(runtime.FeatureSnapshot),
+		"upload_file":            uploadOK, // legacy key; old pages read it only when upload_file_v2 is absent
+		"upload_file_v2":         uploadOK,
+		"agent_trace_sessions":   true,
+		"connection_diagnostics": true,
+		"transcribe_audio":       transcribeEndpoint() != "",
 	}
 	agentKinds := make([]string, 0, len(descriptor.AgentKinds))
 	for _, kind := range descriptor.AgentKinds {

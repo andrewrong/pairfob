@@ -150,8 +150,44 @@
         "upload_file": { "type": "boolean" },
         "upload_file_v2": { "type": "boolean" },
         "agent_trace_sessions": { "type": "boolean" },
-        "transcribe_audio": { "type": "boolean" }
+        "transcribe_audio": { "type": "boolean" },
+        "connection_diagnostics": { "type": "boolean" }
       },
+      "additionalProperties": false
+    },
+    "connectionDiagnostic": {
+      "description": "Content-free phone connection record. The daemon drops unknown fields instead of rejecting them.",
+      "type": "object",
+      "required": ["at", "event"],
+      "properties": {
+        "at": { "type": "number" },
+        "event": { "type": "string", "pattern": "^[a-z0-9_]{1,40}$" },
+        "reason": { "type": "string", "pattern": "^[a-z0-9_]{1,40}$" },
+        "transport": { "type": "string", "pattern": "^[a-z0-9_]{1,40}$" },
+        "code": { "type": "string", "pattern": "^[a-z0-9_]{1,40}$" },
+        "ice_state": { "type": "string", "pattern": "^[a-z0-9_]{1,40}$" },
+        "peer_state": { "type": "string", "pattern": "^[a-z0-9_]{1,40}$" },
+        "channel_state": { "type": "string", "pattern": "^[a-z0-9_]{1,40}$" },
+        "nav_type": { "enum": ["navigate", "reload", "back_forward", "prerender", "other"] },
+        "browser": { "enum": ["chrome_ios", "firefox_ios", "edge_ios", "safari", "chrome", "other"] },
+        "pwa_asset": { "type": "string", "pattern": "^index-[A-Za-z0-9_-]{8,32}\\.js$" },
+        "route_id": { "type": "string", "pattern": "^[a-f0-9]{32}$" },
+        "buffered_bytes": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "ws_code": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "pending_rpcs": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "pong_wait_ms": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "connect_id": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "elapsed_ms": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "recovery_id": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "recovery_elapsed_ms": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "hidden": { "type": "boolean" },
+        "ws_clean": { "type": "boolean" },
+        "standalone": { "type": "boolean" }
+      }
+    },
+    "reportConnectionDiagnosticsResult": {
+      "type": "object",
+      "properties": {},
       "additionalProperties": false
     },
     "getConfigResult": {
@@ -713,7 +749,8 @@
             "TerminalResize",
             "TerminalScroll",
             "TerminalClose",
-            "TranscribeAudio"
+            "TranscribeAudio",
+            "ReportConnectionDiagnostics"
           ]
         },
         "params": { "type": "object" }
@@ -1627,6 +1664,21 @@
                   "column": { "type": "integer", "minimum": 0, "maximum": 320 },
                   "row": { "type": "integer", "minimum": 0, "maximum": 160 },
                   "modifiers": { "type": "integer", "minimum": 0, "maximum": 255 }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "ReportConnectionDiagnostics" } } },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "required": ["records"],
+                "properties": {
+                  "records": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/connectionDiagnostic" } }
                 },
                 "additionalProperties": false
               }

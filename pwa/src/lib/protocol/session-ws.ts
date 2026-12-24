@@ -1,4 +1,5 @@
 import { RecoveryDiagnostics } from "./recovery-diagnostics";
+import type { ConnectionDiagnostic } from "./connection-diagnostics.ts";
 import { parseAgentInspection } from "../agent-inspect";
 import { pageHidden, watchPageVisibility } from "./page-activity.ts";
 import { validDaemonId, validDeviceId } from "../identifiers.ts";
@@ -248,6 +249,7 @@ class ReconnectingSession implements LiveSession {
       throw error;
     }
   };
+  reportConnectionDiagnostics = (records: ConnectionDiagnostic[]) => this.readRPC("ReportConnectionDiagnostics", { records });
   snapshot = () => this.readRPC("Snapshot", { session: null }) as Promise<Record<string, unknown>>;
   paneRead = (paneId: string, lines = 80, format: "ansi" | "text" = "ansi") =>
     this.readRPC("PaneRead", { pane_id: paneId, source: "visible", format, lines }) as Promise<{ text: string; truncated?: boolean; hash?: string }>;
