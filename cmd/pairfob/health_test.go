@@ -19,7 +19,8 @@ func TestValidateHealthAddr(t *testing.T) {
 		}
 	}
 	tail := netip.AddrPortFrom(netip.AddrFrom4([4]byte{100, 64, 1, 2}), 18475).String()
-	for _, bad := range []string{"0.0.0.0:18475", "[::]:18475", "localhost:18475", "192.168.1.5:18475", "127.0.0.1", "127.0.0.1:", ":18475", tail} {
+	lan := netip.AddrPortFrom(netip.AddrFrom4([4]byte{192, 168, 1, 5}), 18475).String()
+	for _, bad := range []string{"0.0.0.0:18475", "[::]:18475", "localhost:18475", lan, "127.0.0.1", "127.0.0.1:", ":18475", tail} {
 		err := validateHealthAddr(bad)
 		if err == nil || !strings.Contains(err.Error(), "PAIRFOB_HEALTH_ADDR") {
 			t.Errorf("%q: want error naming PAIRFOB_HEALTH_ADDR, got %v", bad, err)

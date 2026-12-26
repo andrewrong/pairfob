@@ -5,7 +5,7 @@ import { openPairingScanner, type ScannerFactory, type ScanResult } from "./pair
 import { parsePairingURL, type FragmentPairing } from "./pairing-input";
 import { setLang, t } from "./i18n";
 
-const origin = "https://pairfob.com";
+const origin = "https://pairfob.example";
 const qr = `${origin}/pair#v=2&d=d_0123456789abcdefabcd&r=4f7a2c9e1b0d88aa55cc3311abde7001&c=7K3M-9H2P&fp=AAAAAAAAAAAAAAAAAAAAAA`;
 const cleanups: Array<() => void> = [];
 
@@ -146,7 +146,7 @@ test("scanner rejects changed origins, paths and query material without changing
   const camera = pendingCamera();
   const { dialog, result } = open(camera.factory);
   const video = dialog.querySelector("video");
-  for (const rejected of [qr.replace(origin, "http://pairfob.com"), qr.replace(origin, "https://pairfob.com:8443"), qr.replace("/pair#", "/other#"), qr.replace("/pair#", "/pair?source=qr#"), qr.replace("&fp=AAAAAAAAAAAAAAAAAAAAAA", "")]) {
+  for (const rejected of [qr.replace(origin, "http://pairfob.example"), qr.replace(origin, "https://pairfob.example:8443"), qr.replace("/pair#", "/other#"), qr.replace("/pair#", "/pair?source=qr#"), qr.replace("&fp=AAAAAAAAAAAAAAAAAAAAAA", "")]) {
     act(() => camera.decode(rejected));
     expect(dialog.querySelector("[role=alert]")?.textContent).toBe(t("scan.wrongSite"));
     expect(dialog.querySelector("video") === video).toBeTrue();

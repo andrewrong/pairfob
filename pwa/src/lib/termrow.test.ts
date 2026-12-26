@@ -17,7 +17,7 @@ describe("terminal row actions", () => {
 
   test("picks the copyable token on the row", () => {
     expect(rowPath("│ Edited src/app.ts:12 │")).toBe("src/app.ts:12");
-    expect(rowPath("  /Users/me/projects/pairfob/README.md")).toBe("/Users/me/projects/pairfob/README.md");
+    expect(rowPath("  /opt/pairfob-test/projects/pairfob/README.md")).toBe("/opt/pairfob-test/projects/pairfob/README.md");
     expect(rowPath("    at handler.js:3:1")).toBe("handler.js:3:1");
     expect(rowPath("docs: https://example.com/a/b#c")).toBe("https://example.com/a/b#c");
     expect(rowPath("~/.config/pairfob/state.json")).toBe("~/.config/pairfob/state.json");

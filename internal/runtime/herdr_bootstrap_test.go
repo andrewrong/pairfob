@@ -153,22 +153,22 @@ func launchedStartupDirectory(t *testing.T) string {
 }
 
 func TestSystemdHerdrArgsCreateIndependentSocketScopedUnit(t *testing.T) {
-	t.Setenv("HERDR_CONFIG_PATH", "/home/test/.config/herdr/config.toml")
+	t.Setenv("HERDR_CONFIG_PATH", "/opt/pairfob-test/test/.config/herdr/config.toml")
 	t.Setenv("HERDR_SOCKET_PATH", "/run/user/1000/herdr.sock")
-	args := systemdHerdrArgs("/home/test/.local/bin/herdr", "/home/test", "/run/user/1000/herdr.sock")
+	args := systemdHerdrArgs("/opt/pairfob-test/test/.local/bin/herdr", "/opt/pairfob-test/test", "/run/user/1000/herdr.sock")
 	joined := strings.Join(args, "\n")
 	for _, expected := range []string{
 		"--user", "--collect", "--property=Type=exec", "--property=Restart=no",
-		"--working-directory=/home/test", "--setenv=HERDR_STARTUP_CWD=/home/test",
-		"--setenv=HERDR_CONFIG_PATH=/home/test/.config/herdr/config.toml",
+		"--working-directory=/opt/pairfob-test/test", "--setenv=HERDR_STARTUP_CWD=/opt/pairfob-test/test",
+		"--setenv=HERDR_CONFIG_PATH=/opt/pairfob-test/test/.config/herdr/config.toml",
 		"--setenv=HERDR_SOCKET_PATH=/run/user/1000/herdr.sock",
-		"/home/test/.local/bin/herdr\nserver",
+		"/opt/pairfob-test/test/.local/bin/herdr\nserver",
 	} {
 		if !strings.Contains(joined, expected) {
 			t.Errorf("systemd args missing %q: %v", expected, args)
 		}
 	}
-	other := strings.Join(systemdHerdrArgs("/home/test/.local/bin/herdr", "/home/test", "/run/user/1000/other.sock"), "\n")
+	other := strings.Join(systemdHerdrArgs("/opt/pairfob-test/test/.local/bin/herdr", "/opt/pairfob-test/test", "/run/user/1000/other.sock"), "\n")
 	if args[3] == strings.Split(other, "\n")[3] {
 		t.Fatal("different sockets reused the same transient unit")
 	}

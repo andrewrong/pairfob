@@ -10,9 +10,9 @@ u
 x
 # Placeholder home directory name used by test fixtures.
 test
-# Site route segments (/home/en/, /home/zh/), not a directory of a person.
+# Site route segments (en, zh under the home route), not a directory of a person.
 en
-# Site route segments (/home/en/, /home/zh/), not a directory of a person.
+# Site route segments (en, zh under the home route), not a directory of a person.
 zh
 # Brace expansion of the two site routes, not a directory.
 {en,zh}

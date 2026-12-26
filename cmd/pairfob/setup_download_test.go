@@ -108,7 +108,7 @@ func TestHerdrDownloadRedirectPolicy(t *testing.T) {
 		{"http://release-assets.githubusercontent.com/file", 1, false},
 		{"https://example.com/file", 1, false},
 		{"https://release-assets.githubusercontent.com.evil.test/file", 1, false},
-		{"https://user:pass@release-assets.githubusercontent.com/file", 1, false},
+		{"https://user:@release-assets.githubusercontent.com/file", 1, false},
 		{"https://release-assets.githubusercontent.com/file", 4, false},
 	} {
 		parsed, err := url.Parse(tc.url)

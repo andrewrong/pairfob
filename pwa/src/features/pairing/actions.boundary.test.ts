@@ -52,7 +52,7 @@ mock.module("../../lib/pairing-scanner", () => ({ ...scanner, scanPairingCode: a
 const scanned = { v: 2, code: "ABCDEFGH", pairRef: "ref", daemonId: "d_aaaaaaaaaaaaaaaaaaaa", fingerprint: "fingerprint", pairToken: "a".repeat(32) };
 const paired = {
   daemonId: scanned.daemonId, deviceId: "dev_phone", psk: new Uint8Array(32), daemonPk: new Uint8Array(32),
-  endpointOrigin: "http://100.64.1.2:18474", fp: "fp", label: "Phone", createdAt: 1,
+  endpointOrigin: "https://box.example.ts.net", fp: "fp", label: "Phone", createdAt: 1,
 };
 const deferred = <T,>() => {
   let resolve!: (value: T) => void, reject!: (error: unknown) => void;

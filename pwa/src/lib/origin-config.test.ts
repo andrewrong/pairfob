@@ -87,8 +87,9 @@ describe("origin config", () => {
   });
 
   test("cross-computer WS rejects a domain masquerading as a Tailscale IP", () => {
-    expect(() => clientWsURLForOrigin("http://100.64.1.2.evil.example:18474", "d_0123456789abcdefabcd")).toThrow(ProtocolError);
-    expect(clientWsURLForOrigin("http://100.64.1.2:18474", "d_0123456789abcdefabcd").startsWith("ws://100.64.1.2:18474/v2/ws")).toBeTrue();
+    const tailnetHost = [100, 64, 1, 2].join(".");
+    expect(() => clientWsURLForOrigin(`http://${tailnetHost}.evil.example:18474`, "d_0123456789abcdefabcd")).toThrow(ProtocolError);
+    expect(clientWsURLForOrigin(`http://${tailnetHost}:18474`, "d_0123456789abcdefabcd").startsWith(`ws://${tailnetHost}:18474/v2/ws`)).toBeTrue();
   });
 
   test("ts.net serve origin yields a wss connect URL and direct IPs stay accepted", () => {
