@@ -9,7 +9,7 @@ import (
 )
 
 func TestLaunchdPlistOmitsGrantAndKeepsAlive(t *testing.T) {
-	body := launchdPlist("/opt/pairfob/pairfob", "/home/u/.config/pairfob/pairfob.log", "/home/u")
+	body := launchdPlist("/opt/pairfob/pairfob", "/opt/pairfob-test/u/.config/pairfob/pairfob.log", "/opt/pairfob-test/u")
 	for _, want := range []string{
 		launchdLabel,
 		"/opt/pairfob/pairfob",
@@ -17,8 +17,8 @@ func TestLaunchdPlistOmitsGrantAndKeepsAlive(t *testing.T) {
 		"<key>RunAtLoad</key>",
 		"<key>HOME</key>",
 		"<key>PATH</key>",
-		"/home/u/.local/bin:",
-		"/home/u/.config/pairfob/pairfob.log",
+		"/opt/pairfob-test/u/.local/bin:",
+		"/opt/pairfob-test/u/.config/pairfob/pairfob.log",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q in %s", want, body)
@@ -32,14 +32,14 @@ func TestLaunchdPlistOmitsGrantAndKeepsAlive(t *testing.T) {
 }
 
 func TestSystemdUnitQuotesSpacesAndOmitsGrant(t *testing.T) {
-	body := systemdUnitFile("/opt/Pair Fob/pairfob", "/home/u/.config/pairfob/pairfob.log", "/home/u")
+	body := systemdUnitFile("/opt/Pair Fob/pairfob", "/opt/pairfob-test/u/.config/pairfob/pairfob.log", "/opt/pairfob-test/u")
 	if !strings.Contains(body, `ExecStart="/opt/Pair Fob/pairfob"`) {
 		t.Fatalf("ExecStart not quoted: %s", body)
 	}
 	if strings.Contains(body, "JOIN_GRANT") {
 		t.Fatal(body)
 	}
-	if !strings.Contains(body, "Environment=PATH=") || !strings.Contains(body, "/home/u/.local/bin:") {
+	if !strings.Contains(body, "Environment=PATH=") || !strings.Contains(body, "/opt/pairfob-test/u/.local/bin:") {
 		t.Fatalf("PATH missing: %s", body)
 	}
 }
@@ -73,7 +73,7 @@ func TestWritePrivateServiceUnitReplacesPublicFile(t *testing.T) {
 }
 
 func TestServiceCommandsDarwinInstallBootstrapsUserAgent(t *testing.T) {
-	cmds := serviceCommands(serviceLayout{GOOS: "darwin", UID: 501, UnitPath: "/Users/x/Library/LaunchAgents/com.pairfob.pairfob.plist"}, "install")
+	cmds := serviceCommands(serviceLayout{GOOS: "darwin", UID: 501, UnitPath: "/opt/pairfob-test/x/Library/LaunchAgents/com.pairfob.pairfob.plist"}, "install")
 	joined := fmtCmds(cmds)
 	if !strings.Contains(joined, "launchctl bootstrap gui/501") || !strings.Contains(joined, "kickstart -k gui/501/"+launchdLabel) {
 		t.Fatalf("cmds=%s", joined)
@@ -100,7 +100,7 @@ func TestServiceCommandsUseLayoutSpecificLegacyIdentifiers(t *testing.T) {
 	darwin := serviceCommands(serviceLayout{
 		GOOS:         "darwin",
 		UID:          501,
-		UnitPath:     "/Users/x/Library/LaunchAgents/com.pairfob.pairfobd.plist",
+		UnitPath:     "/opt/pairfob-test/x/Library/LaunchAgents/com.pairfob.pairfobd.plist",
 		LaunchdLabel: legacyLaunchdLabel,
 	}, "uninstall")
 	if got := fmtCmds(darwin); !strings.Contains(got, "gui/501/"+legacyLaunchdLabel) {

@@ -125,7 +125,7 @@ func TestInferMuxTable(t *testing.T) {
 		},
 		{
 			name:     "stored v2 canonical default port",
-			env:      muxEnv{StoredProtocol: 2, StoredURL: v2URL, StoredToken: "rt_x", Origin: "https://PAIRFOB.COM:443/"},
+			env:      muxEnv{StoredProtocol: 2, StoredURL: "wss://relay.example/v2/ws?role=daemon&daemon_id=d_0123456789abcdef0123", StoredToken: "rt_x", Origin: "https://RELAY.EXAMPLE:443/"},
 			protocol: 2,
 		},
 		{

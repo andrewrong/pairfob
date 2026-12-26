@@ -95,7 +95,7 @@ func TestV2FragmentIncludesLocAndV1OmitsIt(t *testing.T) {
 }
 
 func TestDirectOfferPrintsCompleteLinkInsteadOfUnusableShortCode(t *testing.T) {
-	offer, err := NewTailnetOffer("http://100.64.1.2:18474", "d_test", "4f7a2c9e1b0d88aa55cc3311abde7001", "7K3M9H2P", "0123456789abcdef0123456789abcdef", "AAAAAAAAAAAAAAAAAAAAAA")
+	offer, err := NewTailnetOffer("http://192.0.2.10:18474", "d_test", "4f7a2c9e1b0d88aa55cc3311abde7001", "7K3M9H2P", "0123456789abcdef0123456789abcdef", "AAAAAAAAAAAAAAAAAAAAAA")
 	if err != nil {
 		t.Fatal(err)
 	}

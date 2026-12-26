@@ -119,7 +119,8 @@ func TestGatewayCachesOnlyFingerprintedStaticAssets(t *testing.T) {
 }
 
 func TestListenerRejectsNonTailnetInterfaces(t *testing.T) {
-	for _, address := range []string{"0.0.0.0:18474", "192.168.1.2:18474", "http://0.0.0.0:18474"} {
+	lan := net.IPv4(192, 168, 1, 2).String()
+	for _, address := range []string{"0.0.0.0:18474", lan + ":18474", "http://0.0.0.0:18474"} {
 		if listener, err := Listen(address); err == nil {
 			_ = listener.Close()
 			t.Fatalf("accepted unsafe listener %q", address)
@@ -130,7 +131,7 @@ func TestListenerRejectsNonTailnetInterfaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	if err := ValidateOrigin("http://192.168.1.2:18474", listener); err == nil {
+	if err := ValidateOrigin("http://"+lan+":18474", listener); err == nil {
 		t.Fatal("accepted LAN pairing origin")
 	}
 }

@@ -27,10 +27,10 @@ func (r *fakeRunner) Run(name string, args ...string) ([]byte, error) {
 
 func TestEndpointUsesTailscaleIPv4(t *testing.T) {
 	runner := &fakeRunner{responses: map[string][]byte{
-		"tailscale status --json": []byte(`{"BackendState":"Running","Self":{"Online":true,"TailscaleIPs":["fd7a:115c:a1e0::1","100.64.1.2"]}}`),
+		"tailscale status --json": []byte(`{"BackendState":"Running","Self":{"Online":true,"TailscaleIPs":["fd7a:115c:a1e0::1","192.0.2.10"]}}`),
 	}}
 	got, err := Endpoint(runner)
-	if err != nil || got != "http://100.64.1.2:18474" {
+	if err != nil || got != "http://192.0.2.10:18474" {
 		t.Fatalf("Endpoint() = %q, %v", got, err)
 	}
 }

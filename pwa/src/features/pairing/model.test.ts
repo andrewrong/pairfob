@@ -59,7 +59,7 @@ describe("connect view model", () => {
   });
 
   test("the manual sheet keeps the complete pairing link verbatim", () => {
-    const draft = connectViewModel({ ...empty, pairCodeDraft: "http://100.64.1.2:18474/pair#token" });
-    expect(draft.pairCodeDraft).toBe("http://100.64.1.2:18474/pair#token");
+    const draft = connectViewModel({ ...empty, pairCodeDraft: "http://192.0.2.10:18474/pair#token" });
+    expect(draft.pairCodeDraft).toBe("http://192.0.2.10:18474/pair#token");
   });
 });
