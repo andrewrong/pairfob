@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -18,6 +19,9 @@ const testUploadTimeout = 15 * time.Second
 
 func uploadFixture(t *testing.T) (string, *runtime.Fake, *Engine, *phone.Client) {
 	t.Helper()
+	// A directory of its own, whatever PAIRFOB_UPLOAD_DIR says outside. It is
+	// one level down so that a test can swap it without touching t's own.
+	t.Setenv(workspace.UploadDirEnv, filepath.Join(t.TempDir(), "uploads"))
 	root, fake := workspaceRPCFixture(t)
 	engine, client := runtimeRPCClient(t, fake)
 	return root, fake, engine, client

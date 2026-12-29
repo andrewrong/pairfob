@@ -3,10 +3,14 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"pairfob/internal/workspace"
 )
 
 const clientTimingMaxMS = 600000
@@ -58,7 +62,6 @@ func (e *Engine) rpcTranscribeAudio(s *sess, id string, params []byte) {
 		e.replyErr(s, id, code, msg)
 		return
 	}
-	size, mime := recordingInfo(entry, path)
 	sleep := e.transcribeSleep
 	if sleep == nil {
 		sleep = time.Sleep
@@ -66,12 +69,27 @@ func (e *Engine) rpcTranscribeAudio(s *sess, id string, params []byte) {
 	requestID := newRequestID()
 	ids := e.newTranscribeIDs()
 	reqStart := time.Now()
-	text, status, err := transcribeFile(context.Background(), base, transcribeAPIKey(), path, requestID, ids.traceparent(), sleep)
+	var text string
+	var status int
+	var size int64
+	// Reading and deleting use this one handle, so a directory replaced while
+	// the request is in flight redirects neither.
+	name := filepath.Base(path)
+	dir, err := workspace.OpenUploadDirOf(path)
+	if err != nil {
+		err = fmt.Errorf("%w: %w", errTranscribeFailed, err)
+	} else {
+		defer dir.Close()
+		size = recordingSize(dir, name)
+		text, status, err = transcribeFile(context.Background(), base, transcribeAPIKey(), dir, name, requestID, ids.traceparent(), sleep)
+	}
 	reqEnd := time.Now()
-	_ = os.Remove(path) // only the text is kept; delete before replying
+	if dir != nil {
+		_ = dir.Remove(name) // only the text is kept; delete before replying
+	}
 	e.exportTranscribeTrace(transcribeTrace{
 		timing: p.ClientTiming, started: started, reqStart: reqStart, reqEnd: reqEnd,
-		requestID: requestID, ids: ids, status: status, bytes: size, mime: mime,
+		requestID: requestID, ids: ids, status: status, bytes: size, mime: recordingMime(entry),
 		chars: utf8.RuneCountInString(text), err: err,
 	})
 	switch {
@@ -86,18 +104,23 @@ func (e *Engine) rpcTranscribeAudio(s *sess, id string, params []byte) {
 	}
 }
 
-func recordingInfo(entry *uploadEntry, path string) (int64, string) {
+// recordingMime is the media type of the upload without its parameters.
+func recordingMime(entry *uploadEntry) string {
 	entry.mu.Lock()
 	mime := strings.ToLower(entry.mime)
 	entry.mu.Unlock()
 	if i := strings.IndexByte(mime, ';'); i >= 0 {
 		mime = strings.TrimSpace(mime[:i])
 	}
-	var size int64
-	if st, err := os.Lstat(path); err == nil {
-		size = st.Size()
+	return mime
+}
+
+func recordingSize(dir *os.Root, name string) int64 {
+	st, err := dir.Lstat(name)
+	if err != nil {
+		return 0
 	}
-	return size, mime
+	return st.Size()
 }
 
 // claimRecording validates that the entry is a committed audio upload and

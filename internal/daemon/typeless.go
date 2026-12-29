@@ -78,8 +78,8 @@ func envFileValue(content, name string) string {
 // text. Errors never include the API key.
 // requestID goes out as X-Request-Id; status is the last HTTP status seen (0
 // when no response arrived).
-func transcribeFile(ctx context.Context, base, key, path, requestID, traceparent string, sleep func(time.Duration)) (text string, status int, err error) {
-	body, contentType, err := transcribeForm(path)
+func transcribeFile(ctx context.Context, base, key string, dir *os.Root, name, requestID, traceparent string, sleep func(time.Duration)) (text string, status int, err error) {
+	body, contentType, err := transcribeForm(dir, name)
 	if err != nil {
 		return "", 0, fmt.Errorf("%w: read recording", errTranscribeFailed)
 	}
@@ -98,16 +98,23 @@ func transcribeFile(ctx context.Context, base, key, path, requestID, traceparent
 	}
 }
 
-// openRecording opens a recording only if path itself is a regular file: a
+// openRecording opens name in dir only if it is itself a regular file: a
 // symlink is not followed, and a FIFO does not block the open.
-func openRecording(path string) (*os.File, error) {
-	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+func openRecording(dir *os.Root, name string) (*os.File, error) {
+	info, err := dir.Lstat(name)
 	if err != nil {
 		return nil, err
 	}
-	info, err := file.Stat()
-	if err == nil && !info.Mode().IsRegular() {
-		err = fmt.Errorf("recording is not a regular file")
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("recording is not a regular file")
+	}
+	file, err := dir.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	opened, err := file.Stat()
+	if err == nil && !os.SameFile(info, opened) {
+		err = fmt.Errorf("recording changed while it was opened")
 	}
 	if err != nil {
 		_ = file.Close()
@@ -116,15 +123,15 @@ func openRecording(path string) (*os.File, error) {
 	return file, nil
 }
 
-func transcribeForm(path string) ([]byte, string, error) {
-	file, err := openRecording(path)
+func transcribeForm(dir *os.Root, name string) ([]byte, string, error) {
+	file, err := openRecording(dir, name)
 	if err != nil {
 		return nil, "", err
 	}
 	defer file.Close()
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
-	part, err := w.CreateFormFile("file", filepath.Base(path))
+	part, err := w.CreateFormFile("file", name)
 	if err != nil {
 		return nil, "", err
 	}

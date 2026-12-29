@@ -115,6 +115,13 @@ func openUploadDir(base, id string) (*os.Root, error) {
 	return openSubDir(group, id)
 }
 
+// OpenUploadDirOf opens the upload directory holding the committed file at
+// path (`<upload root>/<hash>/<id>/<name>`), checking all three levels.
+func OpenUploadDirOf(path string) (*os.Root, error) {
+	dir := filepath.Dir(path)
+	return openUploadDir(filepath.Dir(dir), filepath.Base(dir))
+}
+
 // sameDir requires the opened directory to be the one that was checked.
 func sameDir(rt *os.Root, checked fs.FileInfo) error {
 	opened, err := rt.Stat(".")
