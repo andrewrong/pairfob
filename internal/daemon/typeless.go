@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -97,8 +98,26 @@ func transcribeFile(ctx context.Context, base, key, path, requestID, traceparent
 	}
 }
 
+// openRecording opens a recording only if path itself is a regular file: a
+// symlink is not followed, and a FIFO does not block the open.
+func openRecording(path string) (*os.File, error) {
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	info, err := file.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = fmt.Errorf("recording is not a regular file")
+	}
+	if err != nil {
+		_ = file.Close()
+		return nil, err
+	}
+	return file, nil
+}
+
 func transcribeForm(path string) ([]byte, string, error) {
-	file, err := os.Open(path)
+	file, err := openRecording(path)
 	if err != nil {
 		return nil, "", err
 	}

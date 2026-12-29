@@ -1,24 +1,29 @@
 package main
 
 import (
-	"fmt"
+	"errors"
+	"io/fs"
+	"log"
 	"os"
 
 	"pairfob/internal/workspace"
 )
 
-// prepareUploadDir refuses a bad PAIRFOB_UPLOAD_DIR and creates the upload
-// directory (0700) when it is set and missing.
+// prepareUploadDir refuses a relative PAIRFOB_UPLOAD_DIR and checks the upload
+// directory, creating it (0700) when the variable is set and it is missing. A
+// directory that fails the check is only logged: the daemon still serves, and
+// each upload checks again.
 func prepareUploadDir() error {
 	dir, err := workspace.UploadDir()
 	if err != nil {
 		return err
 	}
-	if os.Getenv(workspace.UploadDirEnv) == "" {
-		return nil
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("%s: create upload directory: %w", workspace.UploadDirEnv, err)
+	rt, err := workspace.OpenUploadRoot(dir, os.Getenv(workspace.UploadDirEnv) != "")
+	switch {
+	case err == nil:
+		_ = rt.Close()
+	case !errors.Is(err, fs.ErrNotExist):
+		log.Printf("uploads refused until %s is fixed: %v", dir, err)
 	}
 	return nil
 }

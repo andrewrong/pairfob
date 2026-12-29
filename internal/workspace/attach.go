@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"hash"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -98,7 +99,9 @@ func UploadDir() (string, error) {
 // AttachStage is one in-progress upload. Writes must arrive in order.
 type AttachStage struct {
 	mu    sync.Mutex
-	root  *os.Root
+	root  *os.Root // the attachment base
+	base  string
+	info  fs.FileInfo // the upload directory as it was created
 	dir   string
 	name  string
 	file  *os.File
@@ -122,12 +125,18 @@ func BeginAttachment(root, mime string, size int64) (*AttachStage, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(base, 0o700); err != nil {
+	top, err := OpenUploadRoot(filepath.Dir(base), true)
+	if err != nil {
+		return nil, err
+	}
+	defer top.Close()
+	hashName := filepath.Base(base)
+	if err := top.Mkdir(hashName, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return nil, fmt.Errorf("create attachment base: %w", err)
 	}
-	rt, err := os.OpenRoot(base)
+	rt, err := openSubDir(top, hashName)
 	if err != nil {
-		return nil, fmt.Errorf("open attachment base: %w", err)
+		return nil, err
 	}
 	var raw [16]byte
 	if _, err := rand.Read(raw[:]); err != nil {
@@ -139,13 +148,32 @@ func BeginAttachment(root, mime string, size int64) (*AttachStage, error) {
 		_ = rt.Close()
 		return nil, fmt.Errorf("create attachment directory: %w", err)
 	}
-	file, err := rt.OpenFile(dir+"/"+attachPartName, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+	file, info, err := createPart(rt, dir)
 	if err != nil {
 		_ = rt.RemoveAll(dir)
 		_ = rt.Close()
-		return nil, fmt.Errorf("create attachment file: %w", err)
+		return nil, err
 	}
-	return &AttachStage{root: rt, dir: dir, name: name, file: file, hash: sha256.New(), size: size}, nil
+	return &AttachStage{root: rt, base: base, info: info, dir: dir, name: name, file: file, hash: sha256.New(), size: size}, nil
+}
+
+// createPart creates the part file in the upload directory dir and returns
+// it with the identity of that directory.
+func createPart(group *os.Root, dir string) (*os.File, fs.FileInfo, error) {
+	rt, err := openSubDir(group, dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rt.Close()
+	info, err := rt.Stat(".")
+	if err != nil {
+		return nil, nil, fmt.Errorf("stat attachment directory: %w", err)
+	}
+	file, err := rt.OpenFile(attachPartName, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return nil, nil, fmt.Errorf("create attachment file: %w", err)
+	}
+	return file, info, nil
 }
 
 // Wrote reports the bytes received so far.
@@ -200,13 +228,30 @@ func (st *AttachStage) Commit(sha256hex string) (string, error) {
 		st.discardLocked()
 		return "", fmt.Errorf("close attachment: %w", err)
 	}
-	if err := st.root.Rename(st.dir+"/"+attachPartName, st.dir+"/"+st.name); err != nil {
+	if err := st.publishLocked(); err != nil {
 		st.discardLocked()
-		return "", fmt.Errorf("publish attachment: %w", err)
+		return "", err
 	}
 	st.done = true
 	_ = st.root.Close()
 	return st.dir + "/" + st.name, nil
+}
+
+// publishLocked renames the part file, after checking that the path a reader
+// will follow still leads through real directories to the one written.
+func (st *AttachStage) publishLocked() error {
+	rt, err := openUploadDir(st.base, st.dir)
+	if err != nil {
+		return err
+	}
+	defer rt.Close()
+	if err := sameDir(rt, st.info); err != nil {
+		return err
+	}
+	if err := rt.Rename(attachPartName, st.name); err != nil {
+		return fmt.Errorf("publish attachment: %w", err)
+	}
+	return nil
 }
 
 // Abort removes everything the stage created. Safe after Commit (a no-op).

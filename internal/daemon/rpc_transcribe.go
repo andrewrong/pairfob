@@ -94,7 +94,7 @@ func recordingInfo(entry *uploadEntry, path string) (int64, string) {
 		mime = strings.TrimSpace(mime[:i])
 	}
 	var size int64
-	if st, err := os.Stat(path); err == nil {
+	if st, err := os.Lstat(path); err == nil {
 		size = st.Size()
 	}
 	return size, mime
@@ -111,7 +111,7 @@ func (e *Engine) claimRecording(entry *uploadEntry) (path, code, msg string) {
 	if !strings.HasPrefix(strings.ToLower(entry.mime), "audio/") {
 		return "", "invalid_argument", "upload is not audio"
 	}
-	if _, err := os.Stat(entry.finalPath); err != nil {
+	if _, err := os.Lstat(entry.finalPath); err != nil {
 		return "", "workspace_not_found", "recording is no longer available"
 	}
 	return entry.finalPath, "", ""

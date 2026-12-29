@@ -14,7 +14,7 @@ func TestUploadRetentionKeepsInProgressUpload(t *testing.T) {
 	beginV2(t, client, testUUID(801), "op_retbegin00000000001", "a.png", data, "image/png", "w0:p1")
 	base := uploadBaseOf(t, root)
 
-	expired := filepath.Join(base, "expired-upload")
+	expired := filepath.Join(base, "0123456789abcdef0123456789abcdef")
 	if err := os.MkdirAll(expired, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestUploadRetentionCleansLegacyDirWhenRelocated(t *testing.T) {
 	_, _, engine, _ := uploadFixture(t)
 	t.Setenv("TMPDIR", t.TempDir())
 	t.Setenv("PAIRFOB_UPLOAD_DIR", t.TempDir())
-	legacy := filepath.Join(os.TempDir(), "pairfob-attachments", "aaaaaaaaaaaaaaaa", "old")
+	legacy := filepath.Join(os.TempDir(), "pairfob-attachments", "aaaaaaaaaaaaaaaa", "0123456789abcdef0123456789abcdef")
 	if err := os.MkdirAll(legacy, 0o700); err != nil {
 		t.Fatal(err)
 	}

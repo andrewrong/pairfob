@@ -29,13 +29,31 @@ checks.
 
 Phone uploads (screenshots) are stored under
 `<upload dir>/<16 hex root hash>/<uuid>/`. The upload dir is
-`$PAIRFOB_UPLOAD_DIR` (must be an absolute path, created with mode 0700 if
-missing; the daemon refuses to start otherwise) and defaults to
-`os.TempDir()/pairfob-attachments`. The daemon deletes upload directories last
-modified more than 24 hours ago at startup and then every hour; uploads still
-in progress are kept, and nothing outside the upload dir is touched. When
-`PAIRFOB_UPLOAD_DIR` is set, the old default directory is also cleaned (not
-moved). Voice recordings are still deleted right after transcription.
+`$PAIRFOB_UPLOAD_DIR` (must be an absolute path; the daemon refuses to start
+otherwise) and defaults to `os.TempDir()/pairfob-attachments`. It may name a
+dedicated directory under `/tmp`, such as `/tmp/pairfob-uploads`, so that other
+sandboxed windows of the same user can read the uploads.
+
+The daemon checks the upload dir at startup, before each upload and before each
+cleanup:
+
+- The upload dir itself must be a real directory, not a symlink, owned by the
+  daemon's user. Its parents are not checked (on macOS `/tmp` is a symlink).
+- A missing upload dir is created with mode 0700 (an unset default only on the
+  first upload). One that is open to group or others is restricted to 0700.
+- The `<hash>` and `<uuid>` directories must not be symlinks.
+
+A dir that fails the check does not stop the daemon: the startup log names it
+and the reason, uploads are refused and nothing is deleted until it is fixed
+(no restart needed).
+
+The daemon deletes upload directories last modified more than 24 hours ago at
+startup and then every hour; uploads still in progress are kept. Only real
+directories named like uploads (16 hex, then 32 hex) are deleted; other files,
+directories and symlinks are left alone. When `PAIRFOB_UPLOAD_DIR` is set, the
+old default directory is also cleaned the same way (not moved). Voice
+recordings are still deleted right after transcription, and one that is no
+longer a regular file is not sent.
 
 Claude history and trace (`internal/journal/claude_user.go`) show a
 `queued_command` attachment of `origin.kind` `human` with `humanTurn` true as a
