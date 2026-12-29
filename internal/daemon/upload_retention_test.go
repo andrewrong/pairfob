@@ -10,6 +10,7 @@ import (
 func TestUploadRetentionKeepsInProgressUpload(t *testing.T) {
 	// covers: A2
 	root, _, engine, client := uploadFixture(t)
+	t.Setenv("TMPDIR", t.TempDir()) // the sweep also visits the default directory
 	data := v2Pattern(1000)
 	beginV2(t, client, testUUID(801), "op_retbegin00000000001", "a.png", data, "image/png", "w0:p1")
 	base := uploadBaseOf(t, root)

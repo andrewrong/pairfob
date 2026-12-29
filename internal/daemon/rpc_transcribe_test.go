@@ -33,6 +33,7 @@ type fakeTypeless struct {
 	calls    []typelessCall
 	statuses []int
 	text     string
+	during   func() // when set, runs while a request is in flight
 }
 
 func newFakeTypeless(t *testing.T, text string, statuses ...int) *fakeTypeless {
@@ -62,7 +63,11 @@ func newFakeTypeless(t *testing.T, text string, statuses ...int) *fakeTypeless {
 		idx := len(f.calls)
 		f.calls = append(f.calls, call)
 		status := f.statuses[min(idx, len(f.statuses)-1)]
+		during := f.during
 		f.mu.Unlock()
+		if during != nil {
+			during()
+		}
 		if status != http.StatusOK {
 			http.Error(w, `{"error":"engine_busy"}`, status)
 			return

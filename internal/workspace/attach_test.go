@@ -14,6 +14,13 @@ func sumHex(data []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// isolateUploadDir keeps a test out of the upload directory that
+// PAIRFOB_UPLOAD_DIR may name outside the test run.
+func isolateUploadDir(t *testing.T) {
+	t.Helper()
+	t.Setenv(UploadDirEnv, filepath.Join(t.TempDir(), "uploads"))
+}
+
 func TestAttachmentFilename(t *testing.T) {
 	cases := map[string]string{
 		"image/png": "attachment.png", "IMAGE/JPEG": "attachment.jpg", "image/webp": "attachment.webp",
@@ -32,6 +39,7 @@ func TestAttachmentFilename(t *testing.T) {
 }
 
 func TestUploadV2RejectsTypeAndSizeInStore(t *testing.T) {
+	isolateUploadDir(t)
 	root := t.TempDir()
 	if _, err := BeginAttachment(root, "text/plain", 1); !errors.Is(err, ErrAttachType) {
 		t.Fatalf("text/plain err=%v, want ErrAttachType", err)
@@ -46,6 +54,7 @@ func TestUploadV2RejectsTypeAndSizeInStore(t *testing.T) {
 }
 
 func TestUploadV2CommitPublishesIntoNewDirectory(t *testing.T) {
+	isolateUploadDir(t)
 	root := t.TempDir()
 	data := []byte("png bytes")
 	st, err := BeginAttachment(root, "image/png", int64(len(data)))
@@ -89,6 +98,7 @@ func TestUploadV2CommitPublishesIntoNewDirectory(t *testing.T) {
 }
 
 func TestUploadV2RejectsChecksumAndLeavesNothing(t *testing.T) {
+	isolateUploadDir(t)
 	root := t.TempDir()
 	st, err := BeginAttachment(root, "image/jpeg", 3)
 	if err != nil {
@@ -108,6 +118,7 @@ func TestUploadV2RejectsChecksumAndLeavesNothing(t *testing.T) {
 }
 
 func TestAttachAbortRemovesStaging(t *testing.T) {
+	isolateUploadDir(t)
 	root := t.TempDir()
 	st, err := BeginAttachment(root, "image/webp", 10)
 	if err != nil {
