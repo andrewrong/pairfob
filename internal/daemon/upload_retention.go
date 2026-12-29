@@ -21,7 +21,10 @@ func (e *Engine) SweepUploads(now time.Time) {
 	active := e.activeUploadDirs()
 	keep := func(dir string) bool { return active[dir] }
 	for _, top := range tops {
-		_, failed := workspace.SweepUploads(top, now, workspace.UploadRetention, keep)
+		_, failed, err := workspace.SweepUploads(top, now, workspace.UploadRetention, keep)
+		if err != nil {
+			log.Printf("upload cleanup skipped: %v", err)
+		}
 		for _, name := range failed {
 			log.Printf("upload cleanup failed: %s", name)
 		}

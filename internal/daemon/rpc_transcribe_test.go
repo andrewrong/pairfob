@@ -309,3 +309,43 @@ func TestTranscribeAudioDeletesRecording(t *testing.T) {
 		})
 	}
 }
+
+// covers: A6
+func TestTranscribeAudioRefusesNonRegularRecording(t *testing.T) {
+	cases := map[string]func(t *testing.T, path string){
+		"symlink": func(t *testing.T, path string) {
+			other := filepath.Join(t.TempDir(), "other.webm")
+			if err := os.WriteFile(other, []byte("not this recording"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(other, path); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"directory": func(t *testing.T, path string) {
+			if err := os.Mkdir(path, 0o700); err != nil {
+				t.Fatal(err)
+			}
+		},
+	}
+	for name, replace := range cases {
+		t.Run(name, func(t *testing.T) {
+			transcribeEnv(t)
+			fake := newFakeTypeless(t, "x", http.StatusOK)
+			_, _, _, client := uploadFixture(t)
+			uuid, committed := uploadAudio(t, client, 13, "audio/webm", []byte("audio"))
+			path, _ := committed["path"].(string)
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			replace(t, path)
+
+			if _, err := transcribeRPC(client, uuid); err == nil || err.Error() != "transcribe_failed" {
+				t.Fatalf("err=%v, want transcribe_failed", err)
+			}
+			if fake.count() != 0 {
+				t.Fatalf("typeless was called %d times", fake.count())
+			}
+		})
+	}
+}

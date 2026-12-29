@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,5 +27,25 @@ func TestUploadDirCreatedPrivate(t *testing.T) {
 	info, err := os.Stat(dir)
 	if err != nil || !info.IsDir() || info.Mode().Perm() != 0o700 {
 		t.Fatalf("stat = %v, %v", info, err)
+	}
+}
+
+// covers: A5
+func TestUploadDirUnsafeStartsAndLogs(t *testing.T) {
+	link := filepath.Join(t.TempDir(), "uploads")
+	if err := os.Symlink(t.TempDir(), link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PAIRFOB_UPLOAD_DIR", link)
+	var out bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	if err := prepareUploadDir(); err != nil {
+		t.Fatalf("startup check failed the daemon: %v", err)
+	}
+	if got := out.String(); !strings.Contains(got, link) || !strings.Contains(got, "symlink") {
+		t.Fatalf("log = %q, want the directory and the reason", got)
 	}
 }
