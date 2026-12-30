@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -33,16 +34,50 @@ type operationRecord struct {
 	err         error
 }
 
+// sendTextIntent is the SendText request as one user intent, both phases.
+type sendTextIntent struct {
+	PaneID string `json:"pane_id"`
+	Text   string `json:"text"`
+	Submit bool   `json:"submit"`
+}
+
+// fingerprint identifies an intent in the ledger. A digest of typed text on
+// disk can be guessed from short input such as a password, so text-carrying
+// intents are keyed with a key that never leaves this process. After a restart
+// their old entries no longer match and a replay is refused as a conflict.
+func (e *Engine) fingerprint(session runtimeapi.SessionRef, intent any) (string, error) {
+	switch intent.(type) {
+	case sendTextIntent, runtimeapi.PromptAgentCommand, runtimeapi.SendKeysCommand:
+		body, err := fingerprintBody(session, intent)
+		if err != nil {
+			return "", err
+		}
+		mac := hmac.New(sha256.New, e.fingerprintKey)
+		mac.Write(body)
+		return hex.EncodeToString(mac.Sum(nil)), nil
+	default:
+		return operationFingerprint(session, intent)
+	}
+}
+
 func operationFingerprint(session runtimeapi.SessionRef, intent any) (string, error) {
+	body, err := fingerprintBody(session, intent)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(body)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+func fingerprintBody(session runtimeapi.SessionRef, intent any) ([]byte, error) {
 	body, err := json.Marshal(struct {
 		Session runtimeapi.SessionRef `json:"session"`
 		Intent  any                   `json:"intent"`
 	}{Session: session, Intent: intent})
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	sum := sha256.Sum256(append([]byte(fmt.Sprintf("%T\x00", intent)), body...))
-	return hex.EncodeToString(sum[:]), nil
+	return append([]byte(fmt.Sprintf("%T\x00", intent)), body...), nil
 }
 
 func derivedOperationID(operationID, phase string) string {
@@ -60,7 +95,7 @@ func (e *Engine) executeMutation(ctx context.Context, deviceID string, session r
 // phase or persistent side effect runs. The session selector is part of the
 // fingerprint, so one operation id cannot cross Herdr sessions.
 func (e *Engine) executeTrackedMutation(ctx context.Context, deviceID string, session runtimeapi.SessionRef, operationID string, intent any, run func() (runtimeapi.Receipt, error)) (runtimeapi.Receipt, error) {
-	fingerprint, err := operationFingerprint(session, intent)
+	fingerprint, err := e.fingerprint(session, intent)
 	if err != nil {
 		return runtimeapi.Receipt{}, &runtimeapi.Fault{Code: runtimeapi.CodeInvalid, Outcome: runtimeapi.OutcomeNotApplied, Retry: runtimeapi.RetryNever, SafeMessage: "invalid mutation"}
 	}

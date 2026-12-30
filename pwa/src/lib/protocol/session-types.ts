@@ -71,7 +71,8 @@ export type LiveSession = {
     keys: string[],
     extra?: { intent?: "pad" | "dialog" | "submit"; expected_prompt?: string; expected_signature?: string },
   ) => Promise<unknown>;
-  sendText: (paneId: string, text: string) => Promise<unknown>;
+  /** `submit` presses Enter after the text, in the same request. */
+  sendText: (paneId: string, text: string, submit?: boolean) => Promise<unknown>;
   listDevices: () => Promise<{ devices?: DeviceSummary[] }>;
   revokeDevice: (deviceId: string) => Promise<unknown>;
   renamePane: (paneId: string, label: string | null) => Promise<unknown>;

@@ -1,6 +1,8 @@
-import { ChevronRight, Columns2, Copy, GitBranch, Info, LayoutGrid, Pencil, Plus, RotateCw, Trash2, X } from "lucide-react";
+import { ChevronRight, Columns2, Copy, GitBranch, Info, KeyRound, LayoutGrid, Pencil, Plus, RotateCw, Trash2, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { AgentInformation } from "./agent-information";
+import { PasswordPage } from "../password/password-page";
+import { useConnection } from "../../connection/hooks";
 import { PaneDisplaySettings, PaneModeSetting } from "./pane-menu-settings";
 import { NewTabPage, RenamePage, SplitPage } from "./pane-menu-pages";
 import { WorktreePage, worktreeBranch } from "./pane-worktree-pages";
@@ -41,8 +43,10 @@ async function copyScreenLines(paneId: string): Promise<number | null> {
 }
 
 /** A row that opens a page, with its current value on the trailing side. */
-function PageRow({ icon, label, value, onClick }: { icon: ReactNode; label: string; value?: string; onClick: () => void }) {
-  return <Button className="menu-row pane-page-row" onClick={onClick}>
+function PageRow({ icon, label, value, disabled, onClick }: {
+  icon: ReactNode; label: string; value?: string; disabled?: boolean; onClick: () => void;
+}) {
+  return <Button className="menu-row pane-page-row" disabled={disabled} onClick={onClick}>
     <span className="menu-row-icon" aria-hidden="true">{icon}</span>
     <span className="menu-row-label">{label}</span>
     {value ? <span className="pane-row-value">{value}</span> : null}
@@ -115,6 +119,7 @@ function PaneMenu({ modal, agent, full, chat }: MenuContext) {
   const layout = useTabLayout(agent);
   const worktrees = caps.list_worktrees || caps.create_worktree || caps.open_worktree;
   const session = liveSession();
+  const { networkOnline } = useConnection();
   const copy = async () => {
     if (openPaneId() !== copyOwner.paneId || liveSession() !== copyOwner.session || isAgentChat()) {
       setStatus(t("pm.copyChanged"));
@@ -139,6 +144,10 @@ function PaneMenu({ modal, agent, full, chat }: MenuContext) {
         onClick={() => pushPage(nav, "rename", t("pm.renameTitle"), () => <RenamePage modal={modal} agent={agent} />)} />}
     </MenuTiles>
     <p className="pane-menu-status" role="status">{status || (!chat ? t("pm.copyHint") : "")}</p>
+    {!chat && agent && <MenuGroup className="pane-password-entry">
+      <PageRow icon={<KeyRound size={18} />} label={t("pw.title")} disabled={!networkOnline || !session?.isConnected()}
+        onClick={() => pushPage(nav, "password", t("pw.title"), () => <PasswordPage modal={modal} agent={agent} />)} />
+    </MenuGroup>}
     {!chat && <h3 className="pane-group-title">{t("pm.groupDisplay")}</h3>}
     <PaneDisplaySettings modal={modal} full={full} chat={chat} />
     <h3 className="pane-group-title">{t("pm.groupSession")}</h3>

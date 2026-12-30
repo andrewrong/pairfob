@@ -300,6 +300,59 @@
 
 .pane-precise > .create-input { margin-bottom: 4px; }
 
+/* --- Password entry ----------------------------------------------------------- */
+
+.pane-password-entry { margin-top: 12px; }
+
+.password-page .create-label { margin: 8px 0; }
+
+.password-page .pane-where-text { gap: 4px; }
+
+.password-page .pane-where-text code {
+  min-height: 1.4em;
+  color: var(--term-ink);
+  font: 500 var(--text-caption) / 1.4 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.password-page .create-field { margin-top: 14px; }
+
+.password-page .pane-rename { display: block; margin-top: 0; }
+
+.password-page .create-input { height: 46px; padding-right: 48px; }
+
+.password-page .create-field.is-busy { opacity: 0.6; }
+
+.password-page .create-footer { margin-top: 14px; }
+
+.password-uncertain {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  background: rgba(240, 180, 60, 0.12);
+  color: var(--warn);
+  font-size: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.password-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.password-actions .btn:disabled { color: var(--muted); }
+
+.password-actions .btn:not(.btn-primary):disabled { opacity: 0.6; }
+
+.password-actions .btn-primary:disabled {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+
+/* The way back is named in full on this page: "Session actions" must not clip. */
+.pane-menu-sheet .sheet-head:has(~ .sheet-body .password-page) .sheet-back { max-width: 50%; }
+
 /* --- Layout preview (layout page and split page) ------------------------------- */
 
 .pane-layout-preview {

@@ -3,6 +3,7 @@ package daemon
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -188,9 +189,11 @@ type Engine struct {
 	registerWait chan error
 	credentialMu sync.Mutex
 
-	operationMu  sync.Mutex
-	operations   map[string]*operationRecord
-	operationSeq uint64
+	operationMu sync.Mutex
+	operations  map[string]*operationRecord
+	// fingerprintKey is random per process and is never stored or logged.
+	fingerprintKey []byte
+	operationSeq   uint64
 
 	reads observeGroup
 
@@ -233,8 +236,11 @@ func (e *Engine) EnsureDaemonID() error {
 }
 
 func newEngine(hub *mux.Hub, conn mux.Conn, rt runtimeapi.Runtime, pk ed25519.PublicKey, sk ed25519.PrivateKey) *Engine {
+	fingerprintKey := make([]byte, sha256.Size)
+	_, _ = rand.Read(fingerprintKey) // never fails (crypto/rand since Go 1.24)
 	return &Engine{
-		Hub: hub, Conn: conn, RT: rt, PK: pk, SK: sk,
+		fingerprintKey: fingerprintKey,
+		Hub:            hub, Conn: conn, RT: rt, PK: pk, SK: sk,
 		Devices: map[string]*Device{}, sessions: map[[16]byte]*sess{}, byDevice: map[string][16]byte{},
 		nonceByDevice: map[string][]string{}, helloByDevice: map[string][]time.Time{},
 		runtimeMonitorTouches: map[string]time.Time{}, runtimeMonitorWake: make(chan struct{}, 1),

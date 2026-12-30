@@ -1,5 +1,16 @@
 /** Pane menu sheet pages: new tab, split, layout, worktree, info, rename, close. Chinese is the source; English must cover the same keys. */
 export const zhPaneMenuV2 = {
+  "pw.title": "输入密码",
+  "pw.to": "发送到",
+  "pw.lastLine": "屏幕最后一行",
+  "pw.field": "密码",
+  "pw.show": "显示密码",
+  "pw.hide": "隐藏密码",
+  "pw.note": "只发送一次并按回车，pairfob 不保存。",
+  "pw.send": "发送",
+  "pw.sending": "发送中…",
+  "pw.newline": "密码不能包含换行。",
+  "pw.uncertain": "不确定是否已送达，请先看屏幕，再决定要不要重输。",
   "pm.copyPathAria": "复制路径 {path}",
   "pm.pathCopied": "已复制路径",
   "pm.modeAuto": "自动：按网络与设备选择，当前为{mode}。",
@@ -75,6 +86,17 @@ export const zhPaneMenuV2 = {
 } as const;
 
 export const enPaneMenuV2: { [K in keyof typeof zhPaneMenuV2]: string } = {
+  "pw.title": "Enter password",
+  "pw.to": "Send to",
+  "pw.lastLine": "Last line on screen",
+  "pw.field": "Password",
+  "pw.show": "Show password",
+  "pw.hide": "Hide password",
+  "pw.note": "Sent once with Enter. pairfob does not save it.",
+  "pw.send": "Send",
+  "pw.sending": "Sending…",
+  "pw.newline": "A password cannot contain line breaks.",
+  "pw.uncertain": "Not sure it arrived. Check the screen before typing it again.",
   "pm.copyPathAria": "Copy path {path}",
   "pm.pathCopied": "Path copied",
   "pm.modeAuto": "Auto: picked from the network and device; now {mode}.",

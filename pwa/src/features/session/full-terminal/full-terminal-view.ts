@@ -31,6 +31,7 @@ const emptySnapshot: FullTerminalViewSnapshot = {
 let snapshot: FullTerminalViewSnapshot = emptySnapshot;
 let viewRevision = 0;
 const viewListeners = new Set<() => void>();
+const screenListeners = new Set<() => void>();
 
 export function fullTerminalViewRevision(): number {
   return viewRevision;
@@ -57,4 +58,17 @@ export function publishFullTerminalView(next: FullTerminalViewSnapshot): void {
 
 export function resetFullTerminalView(): void {
   publishFullTerminalView(emptySnapshot);
+}
+
+/** Called after the displayed screen changed; read it with `fullTerminalScreenText`. */
+export function subscribeFullTerminalScreen(listener: () => void): () => void {
+  screenListeners.add(listener);
+  return () => {
+    screenListeners.delete(listener);
+  };
+}
+
+/** The renderer finished drawing a frame. Screen text stays out of the view snapshot. */
+export function notifyFullTerminalScreen(): void {
+  for (const listener of screenListeners) listener();
 }
