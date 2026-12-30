@@ -195,6 +195,9 @@ func (e *Engine) rpcHistory(s *sess, id string, params json.RawMessage) {
 			code = "transcript_unavailable"
 			logTranscriptUnavailable(traceReason(err), ref)
 		}
+		if code == "internal" {
+			e.logTraceFailure("History", p.PaneID, err)
+		}
 		e.replyErr(s, id, code, "history could not be read")
 		return
 	}
@@ -223,7 +226,7 @@ func (e *Engine) rpcAgentTrace(s *sess, id string, params json.RawMessage) {
 	}
 	page, err := e.Journal.ReadTrace(ref, p.Cursor, limit)
 	if err != nil {
-		e.replyAgentTraceError(s, id, ref, err, "agent trace could not be read")
+		e.replyAgentTraceError(s, id, "AgentTrace", p.PaneID, ref, err, "agent trace could not be read")
 		return
 	}
 	e.reply(s, id, map[string]any{"items": page.Items, "next_cursor": page.NextCursor, "truncated": page.Truncated})
@@ -259,7 +262,7 @@ func (e *Engine) rpcAgentTraceSummary(s *sess, id string, params json.RawMessage
 	}
 	page, err := e.Journal.ReadTraceSummary(ref, p.Cursor, limit)
 	if err != nil {
-		e.replyAgentTraceError(s, id, ref, err, "agent trace summary could not be read")
+		e.replyAgentTraceError(s, id, "AgentTraceSummary", p.PaneID, ref, err, "agent trace summary could not be read")
 		return
 	}
 	result := map[string]any{"items": page.Items, "next_cursor": page.NextCursor, "truncated": page.Truncated}
@@ -318,7 +321,7 @@ func (e *Engine) rpcAgentTraceDetail(s *sess, id string, params json.RawMessage)
 	}
 	detail, err := e.Journal.ReadTraceDetail(ref, p.DetailRef)
 	if err != nil {
-		e.replyAgentTraceError(s, id, ref, err, "agent trace detail could not be read")
+		e.replyAgentTraceError(s, id, "AgentTraceDetail", p.PaneID, ref, err, "agent trace detail could not be read")
 		return
 	}
 	e.reply(s, id, detail)
@@ -348,7 +351,7 @@ func (e *Engine) agentTraceRefPane(s *sess, id string, session *string, paneID s
 	return ref, pane, true
 }
 
-func (e *Engine) replyAgentTraceError(s *sess, id string, ref journal.Ref, err error, message string) {
+func (e *Engine) replyAgentTraceError(s *sess, id, rpc, paneID string, ref journal.Ref, err error, message string) {
 	code := "internal"
 	switch {
 	case errors.Is(err, journal.ErrCursorConflict):
@@ -358,6 +361,9 @@ func (e *Engine) replyAgentTraceError(s *sess, id string, ref journal.Ref, err e
 	case errors.Is(err, journal.ErrUnavailable):
 		code = "transcript_unavailable"
 		logTranscriptUnavailable(traceReason(err), ref)
+	}
+	if code == "internal" {
+		e.logTraceFailure(rpc, paneID, err)
 	}
 	e.replyErr(s, id, code, message)
 }

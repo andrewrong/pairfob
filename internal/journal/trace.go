@@ -56,6 +56,7 @@ type parsedEvent struct {
 	lineStart     int
 	sourceOrdinal int
 	outputOnly    bool
+	oversized     bool // stands for a line too large to read
 	// pairKind and at let the page drop the repeat of a Claude queued prompt;
 	// they never reach the wire and never move an event's address.
 	pairKind pairKind
