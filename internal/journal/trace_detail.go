@@ -1,10 +1,11 @@
 package journal
 
 import (
-	"bufio"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -115,16 +116,31 @@ func (r *Reader) ReadTraceDetail(ref Ref, detailRef string) (TraceDetail, error)
 	}
 
 	parse := traceParserFor(ref)
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 64<<10), maxTranscriptLine)
+	lines := newLineReader(file)
 	var target *parsedEvent
 	scanned := 0
-	for scanner.Scan() {
-		line := scanner.Bytes()
-		scanned += len(line) + 1
+	outputLost := false
+	for {
+		read, err := lines.next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return TraceDetail{}, err
+		}
+		scanned += read.size
 		if scanned > maxScanBytes {
 			break
 		}
+		if read.oversized {
+			// The locator's own line is too large: there is no detail.
+			if target == nil {
+				return TraceDetail{}, ErrCursorConflict
+			}
+			outputLost = outputLost || (read.terminated && holdsOutput(ref.Agent, read.header, target.call))
+			continue
+		}
+		line := read.data
 		events := parse(line)
 		start := 0
 		if target == nil {
@@ -147,10 +163,7 @@ func (r *Reader) ReadTraceDetail(ref Ref, detailRef string) (TraceDetail, error)
 			}
 		}
 	}
-	if err := scanner.Err(); err != nil {
-		return TraceDetail{}, err
-	}
-	if target == nil {
+	if target == nil || (outputLost && placeholderOutput(target.Output)) {
 		return TraceDetail{}, ErrCursorConflict
 	}
 	item, truncated := clipEvent(target.Event, scanned > maxScanBytes)

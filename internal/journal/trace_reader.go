@@ -1,8 +1,6 @@
 package journal
 
 import (
-	"bufio"
-	"bytes"
 	"errors"
 	"io"
 	"os"
@@ -41,6 +39,7 @@ type traceWindow struct {
 	older     bool
 	truncated bool
 	orphan    *parsedEvent
+	skipped   int // bytes of the oversized lines in the window
 }
 
 func (r *Reader) ReadTrace(ref Ref, cursor *string, limit int) (TracePage, error) {
@@ -159,7 +158,7 @@ func readTracePage(path string, ref Ref, end, limit int, parse traceParser) (Tra
 	}
 	start := end
 	chunkSize := traceInitialReadBytes
-	var data []byte
+	newline := -1 // first line break in [start, end)
 	var window traceWindow
 	alignedStart := end
 	limited := false
@@ -172,51 +171,68 @@ func readTracePage(path string, ref Ref, end, limit int, parse traceParser) (Tra
 		}
 		readBytes := min(chunkSize, start, remainingBudget)
 		nextStart := start - readBytes
-		chunk := make([]byte, readBytes)
-		read, err := file.ReadAt(chunk, int64(nextStart))
-		if err != nil && err != io.EOF {
+		found, err := firstNewline(file, nextStart, start)
+		if err != nil {
 			return TracePage{}, stats, err
 		}
-		if read != readBytes {
-			return TracePage{}, stats, io.ErrUnexpectedEOF
+		if found >= 0 {
+			newline = found
 		}
-		data = append(chunk, data...)
 		stats.ScannedBytes += readBytes
 		start = nextStart
 
-		view := data
 		alignedStart = start
 		if start > 0 {
-			newline := bytes.IndexByte(view, '\n')
 			if newline < 0 {
 				chunkSize = min(chunkSize*2, traceMaxReadChunk)
 				continue
 			}
-			view = view[newline+1:]
-			alignedStart += newline + 1
+			alignedStart = newline + 1
 		}
-		window, err = parseTraceWindow(view, alignedStart, limit, parse)
+		window, err = parseTraceWindow(io.NewSectionReader(file, int64(alignedStart), int64(end-alignedStart)), alignedStart, limit, ref.Agent, parse)
 		if err != nil {
 			return TracePage{}, stats, err
 		}
-		if traceWindowComplete(window, start == 0) {
+		// Oversized lines do not fill the window: the page is as long as it
+		// would be without them.
+		if start == 0 {
 			break
+		}
+		if traceWindowComplete(window, false) {
+			filled := window.older || end-alignedStart-window.skipped >= traceInitialReadBytes
+			if !filled && window.skipped == 0 {
+				after, err := followsOversizedLine(file, alignedStart)
+				if err != nil {
+					return TracePage{}, stats, err
+				}
+				filled = !after
+			}
+			if filled {
+				break
+			}
 		}
 		chunkSize = min(chunkSize*2, traceMaxReadChunk)
 	}
 
+	// A line longer than the whole scan budget leaves no line start to resume
+	// from; move the cursor into it so that paging still goes back. Its header
+	// is out of reach, so whether it is shown is unknown: it gets no
+	// placeholder, and the page is only marked truncated.
+	if limited && alignedStart >= end {
+		alignedStart = start
+	}
 	page := window.page(ref, alignedStart, limited)
 	return page, stats, nil
 }
 
-func parseTraceWindow(data []byte, base, limit int, parse traceParser) (traceWindow, error) {
+func parseTraceWindow(input io.Reader, base, limit int, agent string, parse traceParser) (traceWindow, error) {
 	window := traceWindow{items: make([]parsedEvent, 0, limit), starts: make([]int, 0, limit), limit: limit}
 	dropFront := func() {
 		if len(window.items) == 0 {
 			return
 		}
 		window.older = true
-		if window.items[0].Type == "user" {
+		if window.items[0].Type == "user" && !window.items[0].oversized {
 			copy := window.items[0]
 			window.orphan = &copy
 		}
@@ -225,20 +241,45 @@ func parseTraceWindow(data []byte, base, limit int, parse traceParser) (traceWin
 		window.starts = window.starts[1:]
 	}
 
-	scanner := bufio.NewScanner(bytes.NewReader(data))
-	scanner.Buffer(make([]byte, 64<<10), maxTranscriptLine)
+	add := func(event parsedEvent) {
+		size := eventSize(event.Event)
+		for len(window.items) >= limit || (len(window.items) > 0 && window.pageBytes+size > maxTraceItemsBytes) {
+			dropFront()
+		}
+		window.items = append(window.items, event)
+		window.starts = append(window.starts, event.lineStart)
+		window.pageBytes += size
+	}
+
+	lines := newLineReader(input)
 	position := base
-	for scanner.Scan() {
+	for {
+		line, err := lines.next()
+		if errors.Is(err, io.EOF) {
+			return window, nil
+		}
+		if err != nil {
+			return window, err
+		}
 		lineStart := position
-		position += len(scanner.Bytes()) + 1
-		for ordinal, event := range parse(scanner.Bytes()) {
+		position += line.size
+		if line.oversized {
+			window.skipped += line.size
+			// An unfinished line may still be being written: it waits.
+			if shown := classifyOversized(agent, line.header); line.terminated && shown.role != "" {
+				endTools(agent, window.items, line.header)
+				add(parsedEvent{Event: Event{Type: shown.role, Text: oversizedText}, lineStart: lineStart, oversized: true})
+			}
+			continue
+		}
+		for ordinal, event := range parse(line.data) {
 			event.lineStart = lineStart
 			event.sourceOrdinal = ordinal
 			if event.outputOnly {
 				if item, attached := outputTarget(window.items, event.call, event.Output); attached {
 					if item != nil {
 						window.pageBytes -= eventSize(item.Event)
-						item.Output = event.Output
+						item.Output, item.State = event.Output, ""
 						item.Event, item.DetailTruncated = clipEvent(item.Event, item.DetailTruncated)
 						item.Event, item.DetailTruncated = clipEventToLimit(item.Event, maxTraceItemsBytes-window.pageBytes, item.DetailTruncated)
 						window.truncated = window.truncated || item.DetailTruncated
@@ -270,16 +311,9 @@ func parseTraceWindow(data []byte, base, limit int, parse traceParser) (traceWin
 				event.SummaryTruncated = clipped
 			}
 			window.truncated = window.truncated || clipped
-			size := eventSize(event.Event)
-			for len(window.items) >= limit || (len(window.items) > 0 && window.pageBytes+size > maxTraceItemsBytes) {
-				dropFront()
-			}
-			window.items = append(window.items, event)
-			window.starts = append(window.starts, lineStart)
-			window.pageBytes += size
+			add(event)
 		}
 	}
-	return window, scanner.Err()
 }
 
 func traceWindowComplete(window traceWindow, atStart bool) bool {
@@ -289,7 +323,7 @@ func traceWindowComplete(window traceWindow, atStart bool) bool {
 	if len(window.items) == 0 {
 		return false
 	}
-	return window.items[0].Type == "user" || window.orphan != nil || window.older
+	return (window.items[0].Type == "user" && !window.items[0].oversized) || window.orphan != nil || window.older
 }
 
 func (window *traceWindow) page(ref Ref, scanStart int, limited bool) TracePage {

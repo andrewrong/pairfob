@@ -1,12 +1,12 @@
 package journal
 
 import (
-	"bufio"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -389,21 +389,33 @@ func readPage(path string, ref Ref, offset, limit int, parse func([]byte) (Messa
 	}
 
 	page := Page{Messages: make([]Message, 0, limit)}
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 64<<10), maxTranscriptLine)
+	lines := newLineReader(file)
 	position := offset
 	scannedBytes := 0
 	pageBytes := 0
 	more := false
-	for scanner.Scan() {
-		lineStart := position
-		lineBytes := len(scanner.Bytes()) + 1
-		position += lineBytes
-		scannedBytes += lineBytes
-		if scannedBytes > maxScanBytes {
-			return Page{}, errors.New("transcript scan exceeds per-request bound")
+	for {
+		line, err := lines.next()
+		if errors.Is(err, io.EOF) {
+			break
 		}
-		message, ok := parse(scanner.Bytes())
+		if err != nil {
+			return Page{}, err
+		}
+		lineStart := position
+		position += line.size
+		var message Message
+		var ok bool
+		if line.oversized {
+			// Its content is not parsed, so it does not count against the
+			// scan bound.
+			message, ok = oversizedMessage(ref.Agent, line)
+		} else {
+			if scannedBytes += line.size; scannedBytes > maxScanBytes {
+				return Page{}, errors.New("transcript scan exceeds per-request bound")
+			}
+			message, ok = parse(line.data)
+		}
 		if !ok {
 			continue
 		}
@@ -416,9 +428,6 @@ func readPage(path string, ref Ref, offset, limit int, parse func([]byte) (Messa
 		}
 		pageBytes += size
 		page.Messages = append(page.Messages, message)
-	}
-	if err := scanner.Err(); err != nil {
-		return Page{}, err
 	}
 	if more {
 		next := encodeCursor(ref, position)
