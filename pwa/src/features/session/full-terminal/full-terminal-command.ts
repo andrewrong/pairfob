@@ -22,8 +22,21 @@ export type TerminalCommandQueueState = {
   inputBytes: number;
 };
 
+/** What became of one delivery: every queued input that carries the same `onOutcome`. */
+export type TerminalInputOutcome =
+  | { kind: "written" }
+  /** The first input was answered with this error and nothing after it was sent. */
+  | { kind: "refused"; error: unknown }
+  /** Part of it may have reached the terminal. */
+  | { kind: "unknown" };
+
 export type TerminalInputQueueOptions = {
   isolate?: boolean;
+  /**
+   * Called once, when the whole delivery is answered. Inputs sharing one
+   * callback are one delivery and never merge with other input.
+   */
+  onOutcome?: (outcome: TerminalInputOutcome) => void;
 };
 
 export type TerminalCommandPumpObserver = {
@@ -53,6 +66,7 @@ type QueuedCommand = {
   command: TerminalCommand;
   queuedAt: number;
   mergeInput: boolean;
+  onOutcome?: TerminalInputQueueOptions["onOutcome"];
 };
 
 type InFlightCommand = QueuedCommand & {
@@ -78,6 +92,8 @@ export class TerminalCommandPump {
   private readonly now: () => number;
   private readonly observer?: TerminalCommandPumpObserver;
   private readonly queue: QueuedCommand[] = [];
+  /** Deliveries with at least one accepted input and more still to go. */
+  private readonly partlyWritten = new WeakSet<NonNullable<QueuedCommand["onOutcome"]>>();
   private queuedInputBytes = 0;
   private inFlight: InFlightCommand | null = null;
   private nextSequence = 1;
@@ -96,7 +112,7 @@ export class TerminalCommandPump {
     let offset = 0;
     while (offset < data.byteLength) {
       const tail = this.queue[this.queue.length - 1];
-      if (mergeInput && tail?.mergeInput && tail.command.kind === "input" && tail.command.data.byteLength < TERMINAL_INPUT_CHUNK) {
+      if (mergeInput && tail?.mergeInput && tail.onOutcome === options.onOutcome && tail.command.kind === "input" && tail.command.data.byteLength < TERMINAL_INPUT_CHUNK) {
         const take = Math.min(TERMINAL_INPUT_CHUNK - tail.command.data.byteLength, data.byteLength - offset);
         const combined = new Uint8Array(tail.command.data.byteLength + take);
         combined.set(tail.command.data);
@@ -108,7 +124,7 @@ export class TerminalCommandPump {
         continue;
       }
       const take = Math.min(TERMINAL_INPUT_CHUNK, data.byteLength - offset);
-      this.enqueue({ kind: "input", data: data.slice(offset, offset + take) }, mergeInput);
+      this.enqueue({ kind: "input", data: data.slice(offset, offset + take) }, mergeInput, options.onOutcome);
       offset += take;
     }
   }
@@ -133,19 +149,21 @@ export class TerminalCommandPump {
   stop(): void {
     if (this.stopped) return;
     const dropped = this.queuedState();
+    const waiting = this.waitingDeliveries();
     this.stopped = true;
     this.queue.length = 0;
     this.queuedInputBytes = 0;
     this.inFlight = null;
     this.observer?.stopped?.(dropped);
+    for (const onOutcome of waiting) onOutcome({ kind: "unknown" });
   }
 
   snapshot(): TerminalCommandQueueState {
     return this.state();
   }
 
-  private enqueue(command: TerminalCommand, mergeInput = true): void {
-    this.queue.push({ command, queuedAt: this.now(), mergeInput });
+  private enqueue(command: TerminalCommand, mergeInput = true, onOutcome?: QueuedCommand["onOutcome"]): void {
+    this.queue.push({ command, queuedAt: this.now(), mergeInput, onOutcome });
     if (command.kind === "input") this.queuedInputBytes += command.data.byteLength;
     this.observer?.queued?.(command.kind, false, this.state());
     this.drain();
@@ -191,12 +209,18 @@ export class TerminalCommandPump {
       Math.max(0, this.now() - current.sentAt),
       this.state(),
     );
+    const { onOutcome } = current;
+    if (onOutcome) {
+      if (this.queue.some((queued) => queued.onOutcome === onOutcome)) this.partlyWritten.add(onOutcome);
+      else onOutcome({ kind: "written" });
+    }
     this.drain();
   }
 
   private fail(current: InFlightCommand, error: unknown): void {
     if (this.stopped || this.inFlight !== current) return;
     const dropped = this.queuedState();
+    const waiting = this.waitingDeliveries();
     this.stopped = true;
     this.queue.length = 0;
     this.queuedInputBytes = 0;
@@ -208,6 +232,15 @@ export class TerminalCommandPump {
       dropped,
     );
     this.onError(error);
+    for (const onOutcome of waiting) {
+      const refused = onOutcome === current.onOutcome && !this.partlyWritten.has(onOutcome);
+      onOutcome(refused ? { kind: "refused", error } : { kind: "unknown" });
+    }
+  }
+
+  private waitingDeliveries(): Set<NonNullable<QueuedCommand["onOutcome"]>> {
+    const commands = this.inFlight ? [this.inFlight, ...this.queue] : this.queue;
+    return new Set(commands.flatMap(({ onOutcome }) => onOutcome ? [onOutcome] : []));
   }
 
   private queuedState(): TerminalCommandQueueState {

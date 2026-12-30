@@ -41,11 +41,7 @@ func (e *Engine) rpcSendText(s *sess, id string, params json.RawMessage) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	intent := struct {
-		PaneID string `json:"pane_id"`
-		Text   string `json:"text"`
-		Submit bool   `json:"submit"`
-	}{PaneID: p.PaneID, Text: *p.Text, Submit: p.Submit}
+	intent := sendTextIntent{PaneID: p.PaneID, Text: *p.Text, Submit: p.Submit}
 	sessionRef := runtimeSession(p.Session)
 	receipt, err := e.executeTrackedMutation(ctx, s.deviceID, sessionRef, operationID, intent, func() (runtime.Receipt, error) {
 		receipt, phaseErr := e.RT.Execute(ctx, sessionRef, derivedOperationID(operationID, "text"), runtime.SendTextCommand{PaneID: p.PaneID, Text: *p.Text})

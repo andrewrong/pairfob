@@ -47,7 +47,7 @@ import { setFullTerminalInputMode, submitFullTerminalCompose, type FullTerminalC
 import { bindHostScroll, pageLineCount, type ScrollAt } from "./full-terminal-scroll";
 import { attachFullTerminalHost, clearFullTerminalAttach, connectFullTerminalEngine, fullTerminalOwnerKey } from "./full-terminal-engine";
 import { releaseFullTerminalScreen } from "./full-terminal-screen";
-import { TerminalCommandPump, type TerminalCommand, type TerminalInputQueueOptions } from "./full-terminal-command";
+import { TerminalCommandPump, type TerminalCommand, type TerminalInputOutcome, type TerminalInputQueueOptions } from "./full-terminal-command";
 import { loadFullTerminalXterm, terminalWebglSupported } from "./full-terminal-loader";
 import { afterNextPaint, observeHostResize } from "./full-terminal-lifecycle";
 import { fullTerminalPerf } from "./full-terminal-perf";
@@ -59,7 +59,7 @@ import {
   setFullTerminalDocumentMode,
 } from "./full-terminal-state";
 import { guidedScrollController } from "../guided/guided-scroll";
-import { publishFullTerminalView, resetFullTerminalView, type FullTerminalViewSnapshot } from "./full-terminal-view";
+import { notifyFullTerminalScreen, publishFullTerminalView, resetFullTerminalView, type FullTerminalViewSnapshot } from "./full-terminal-view";
 
 let terminalRecovery: TerminalRecoveryDiagnostics | undefined;
 
@@ -194,8 +194,13 @@ function sendInput(data: Uint8Array, options?: TerminalInputQueueOptions): void 
   commandPump?.enqueueInput(data, options);
 }
 
-function sendComposedInput(text: string, enter: boolean): boolean {
-  return submitFullTerminalCompose(text, enter, Boolean(bridgeId && !opening && commandPump), sendInput);
+/**
+ * False when no bridge is open to take the input. True means queued only: pass
+ * `onOutcome` to learn whether the computer accepted the text and Enter.
+ */
+export function sendComposedInput(text: string, enter: boolean, onOutcome?: (outcome: TerminalInputOutcome) => void): boolean {
+  return submitFullTerminalCompose(text, enter, Boolean(bridgeId && !opening && commandPump),
+    (data, options) => sendInput(data, { ...options, onOutcome }));
 }
 
 function cellAt(clientX: number, clientY: number): ScrollAt | undefined {
@@ -717,6 +722,7 @@ export function handleFullTerminalEvent(event: SessionEvent): boolean {
             pendingWriteBytes = Math.max(0, pendingWriteBytes - frame.data.byteLength);
             fullTerminalPerf.writeCompleted(performance.now() - writeStartedAt, commandMarker);
             terminalRecovery?.firstFrame();
+            notifyFullTerminalScreen();
           }
         });
       }

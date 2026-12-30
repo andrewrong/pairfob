@@ -253,9 +253,9 @@ class ReconnectingSession implements LiveSession {
   snapshot = () => this.readRPC("Snapshot", { session: null }) as Promise<Record<string, unknown>>;
   paneRead = (paneId: string, lines = 80, format: "ansi" | "text" = "ansi") =>
     this.readRPC("PaneRead", { pane_id: paneId, source: "visible", format, lines }) as Promise<{ text: string; truncated?: boolean; hash?: string }>;
-  sendText = (paneId: string, text: string) => {
+  sendText = (paneId: string, text: string, submit = false) => {
     if (fitOperationPrompt(text).truncated) return Promise.reject(new ProtocolError("too_large", "text exceeds 32 KiB"));
-    return this.trackedMutation("SendText", { pane_id: paneId, text, submit: false });
+    return this.trackedMutation("SendText", { pane_id: paneId, text, submit });
   };
   sendKeys = (paneId: string, keys: string[], extra?: { intent?: "pad" | "dialog" | "submit"; expected_prompt?: string; expected_signature?: string }) =>
     this.trackedMutation("SendKeys", {
