@@ -1,6 +1,8 @@
-import { clearPairingFragment } from "../connection/connection-store";
 import {
-  computers, currentDaemonId, liveSession, setAddingComputer,
+  clearPairingFragment, dialDeferred, retryingUnreachable, setDialDeferred, setRetryingUnreachable,
+} from "../connection/connection-store";
+import {
+  computers, credential, currentDaemonId, liveSession, setAddingComputer,
   setComputers, setCredential,
 } from "./catalog-store";
 import { phase, setPhase } from "../connection/connection-store";
@@ -47,7 +49,23 @@ function abortPairingInput(): void {
   clearPairErrorTarget();
 }
 
+/**
+ * Connect to a computer. A hidden page never dials: it keeps the connecting
+ * frame and `resumeShownPage` dials when it is looked at, so a background page
+ * cannot take the computer away from the page in use.
+ */
 export async function resumeComputer(pair: PairResult): Promise<void> {
+  if (document.visibilityState !== "visible") {
+    batch(() => {
+      setCredential(pair);
+      setRetryingUnreachable(false);
+      setDialDeferred(true);
+      setPhase("resuming");
+    });
+    commitView();
+    return;
+  }
+  setDialDeferred(false);
   try {
     await establish(pair);
   } catch (error) {
@@ -56,6 +74,27 @@ export async function resumeComputer(pair: PairResult): Promise<void> {
       error: error instanceof ProtocolError ? error : new ProtocolError("disconnected", t("err.computerConnect")),
     });
   }
+}
+
+/** Retry from the failure page: it stays up (spinning) while the attempt runs. */
+export function retryComputer(): void {
+  const pair = credential() ?? computers()[0];
+  if (!pair) return;
+  setRetryingUnreachable(true);
+  void resumeComputer(pair);
+}
+
+/**
+ * The page is visible. Dial what hiding deferred; a page that `returned` from
+ * the background to a failure page also retries at once, without a countdown.
+ */
+export function resumeShownPage(returned: boolean): void {
+  if (dialDeferred()) {
+    const pair = credential();
+    if (pair) void resumeComputer(pair);
+    return;
+  }
+  if (returned && phase() === "pick" && !retryingUnreachable()) retryComputer();
 }
 
 export function cancelAddComputer(): void {

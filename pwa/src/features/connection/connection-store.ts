@@ -33,6 +33,8 @@ export type ConnectionRecord = {
   connectFailure: string;
   /** A retry was started from that failure page; it stays up while the retry runs. */
   retryingUnreachable: boolean;
+  /** The computer in `credential` was not dialed because the page was hidden. */
+  dialDeferred: boolean;
 };
 
 /**
@@ -49,6 +51,7 @@ export function initialConnection(): ConnectionRecord {
     relayRttMs: null,
     connectFailure: "",
     retryingUnreachable: false,
+    dialDeferred: false,
   };
 }
 
@@ -123,6 +126,17 @@ export function setRetryingUnreachable(retrying: boolean): void {
 
 export function retryingUnreachable(): boolean {
   return read().retryingUnreachable;
+}
+
+export function setDialDeferred(deferred: boolean): void {
+  if (read().dialDeferred === deferred) return;
+  write((record) => {
+    record.dialDeferred = deferred;
+  });
+}
+
+export function dialDeferred(): boolean {
+  return read().dialDeferred;
 }
 
 export function setNetworkOnline(online: boolean): boolean {

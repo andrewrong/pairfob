@@ -91,7 +91,8 @@ export {
   validateEstablishedFWD,
 } from "./session-transport.ts";
 
-const TERMINAL_CODES = new Set(["revoked", "unpaired", "too_many_devices", "bad_proof", "bad_signature"]);
+/** Codes that end a session. `kicked`: a newer page owns the computer, so redialing would take it back. */
+const TERMINAL_CODES = new Set(["revoked", "unpaired", "too_many_devices", "bad_proof", "bad_signature", "kicked"]);
 const UNCERTAIN_MUTATION_TRANSPORT_CODES = new Set(["timeout", "disconnected", "heartbeat_timeout", "daemon_replaced"]);
 
 
@@ -541,11 +542,8 @@ class ReconnectingSession implements LiveSession {
     this.uploadV2 = false;
     this.configRequest++;
     this.probe.dispose();
-    if (TERMINAL_CODES.has(error.code) || error.code === "kicked") {
-      this.stopped = true;
-      this.relayWarmup.cancel();
-      this.unwatchVisibility();
-      this.emit({ type: "terminal", code: error.code, message: error.message });
+    if (TERMINAL_CODES.has(error.code)) {
+      this.stop(error);
       return;
     }
     this.checking = true;
@@ -553,6 +551,14 @@ class ReconnectingSession implements LiveSession {
     // A healthy session gets one immediate recovery attempt. Only failed
     // reconnects enter the jittered exponential backoff below.
     this.scheduleReconnect(true);
+  }
+
+  /** This session is over: nothing redials it, not even a wakeup retained during the dial. */
+  private stop(error: ProtocolError): void {
+    this.stopped = true;
+    this.relayWarmup.cancel();
+    this.unwatchVisibility();
+    this.emit({ type: "terminal", code: error.code, message: error.message });
   }
 
   private scheduleReconnect(immediate = false): void {
@@ -570,9 +576,7 @@ class ReconnectingSession implements LiveSession {
         if (this.stopped || !this.networkAvailable) return;
         const protocolError = error instanceof ProtocolError ? error : new ProtocolError("disconnected", String(error));
         if (TERMINAL_CODES.has(protocolError.code)) {
-          this.stopped = true;
-          this.unwatchVisibility();
-          this.emit({ type: "terminal", code: protocolError.code, message: protocolError.message });
+          this.stop(protocolError);
         } else if (!this.reconnectRequested) {
           this.checking = false;
           this.emit({ type: "disconnected", code: protocolError.code, message: protocolError.message });
