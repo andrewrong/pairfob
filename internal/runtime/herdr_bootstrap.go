@@ -206,8 +206,9 @@ func launchDetachedHerdrServer(binary, startupDir string) (<-chan error, error) 
 }
 
 func herdrServerEnvironment(startupDir string) []string {
-	environment := make([]string, 0, len(os.Environ())+1)
-	for _, entry := range os.Environ() {
+	inherited := herdrEnvironment()
+	environment := make([]string, 0, len(inherited)+1)
+	for _, entry := range inherited {
 		key, _, _ := strings.Cut(entry, "=")
 		if strings.HasPrefix(key, "PAIRFOB_") || key == herdrStartupCWDEnv ||
 			key == "HERDR_ENV" || key == "HERDR_PANE_ID" || key == "HERDR_TAB_ID" || key == "HERDR_WORKSPACE_ID" {
