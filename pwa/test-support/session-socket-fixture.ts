@@ -32,6 +32,8 @@ export class SessionSocket extends EventTarget {
   frames: Frame[] = [];
   operations: string[] = [];
   closeCalls = 0;
+  /** Earlier sockets the page had not closed when it opened this one. */
+  readonly openAtBirth = SessionSocket.instances.filter((socket) => socket.closeCalls === 0 && socket.readyState === 1).length;
   private route = new Uint8Array(16).fill(2);
   private eph = new Uint8Array(32).fill(3);
   private recv!: Direction;
@@ -39,6 +41,7 @@ export class SessionSocket extends EventTarget {
   private transcript!: Uint8Array;
   private established = false;
   private held: Frame | null = null;
+  private withheld: Frame[] = [];
   private hold = SessionSocket.hold;
   constructor(_url?: string, _protocols?: string[]) {
     super(); SessionSocket.instances.push(this);
@@ -47,14 +50,18 @@ export class SessionSocket extends EventTarget {
   close(): void { this.closeCalls++; this.readyState = 2; }
   finishClose(): void { this.readyState = 3; this.dispatchEvent(new Event("close")); }
   reject(code: string): void { this.deliver(jsonFrame(Typ.ERROR, this.route, { code, message: code })); }
+  /** Withhold this socket's replies at `stage` from now on. */
+  stall(stage: HoldStage): void { this.hold = stage; }
   releaseLate(): void { if (this.held) this.deliver(this.held); }
+  /** Deliver the first reply still withheld, as a buffered socket would. */
+  releaseOldest(): void { const frame = this.withheld.shift(); if (frame) this.deliver(frame); }
   private deliver(frame: Frame): void {
     const event = new Event("message");
     Object.assign(event, { data: encode(frame).buffer });
     this.dispatchEvent(event);
   }
   private reply(stage: HoldStage, frame: Frame): void {
-    if (this.hold !== "none" && stage === this.hold) { this.blocked = stage; this.held = frame; return; }
+    if (this.hold !== "none" && stage === this.hold) { this.blocked = stage; this.held = frame; this.withheld.push(frame); return; }
     queueMicrotask(() => this.deliver(frame));
   }
   send(data: Uint8Array): void {

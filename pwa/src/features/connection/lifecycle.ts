@@ -160,18 +160,18 @@ export function reconnectLiveSessions(reason: ReconnectReason, ctx: LifecycleCon
 export async function landAfterDisconnect(
   ctx: LifecycleContext,
   opts: { daemonId?: string | null; code?: string; error?: unknown; silent?: boolean },
-): Promise<void> {
+): Promise<string | null> {
   const session = liveSession();
   const code = opts.code || (opts.error instanceof ProtocolError ? opts.error.code : "");
   clearLiveConnection(ctx, session);
   const landView = liveView();
   if (opts.daemonId && credentialIsBurned(code)) {
     await ctx.ports.deleteCredential(opts.daemonId).catch(() => undefined);
-    if (liveView() !== landView) return;
+    if (liveView() !== landView) return null;
     if (currentDaemonId() === opts.daemonId) setCredential(null);
   }
   await reloadComputers(ctx.ports).catch(() => undefined);
-  if (liveView() !== landView || liveSession() !== null) return;
+  if (liveView() !== landView || liveSession() !== null) return null;
   const count = computersStore.get().computers.length;
   batch(() => {
     setAddingComputer(false);
@@ -192,6 +192,7 @@ export async function landAfterDisconnect(
     }
   }
   ctx.ports.commitView();
+  return code;
 }
 
 export async function establish(
@@ -200,6 +201,8 @@ export async function establish(
   ctx: LifecycleContext,
 ): Promise<void> {
   const attempt = nextEstablishAttempt();
+  // Close the older dial before this one: arriving late it would take the computer from us.
+  ctx.pool.cancelPending(pair.daemonId);
   // Plain destination identity captured once. A caller mutating `pair` while
   // any await below is pending cannot retarget this attempt to another daemon.
   const destination: PairResult = {

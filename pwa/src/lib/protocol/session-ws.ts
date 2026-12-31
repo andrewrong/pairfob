@@ -2,6 +2,7 @@ import { RecoveryDiagnostics } from "./recovery-diagnostics";
 import type { ConnectionDiagnostic } from "./connection-diagnostics.ts";
 import { parseAgentInspection } from "../agent-inspect";
 import { pageHidden, watchPageVisibility } from "./page-activity.ts";
+import { noteDial } from "./page-return.ts";
 import { validDaemonId, validDeviceId } from "../identifiers.ts";
 import { fingerprint16 } from "./hello.ts";
 import { ProtocolError } from "./errors.ts";
@@ -170,14 +171,19 @@ class ReconnectingSession implements LiveSession {
     });
   }
 
-  static async create(relayWS: string, pair: PairResult): Promise<ReconnectingSession> {
+  static async create(relayWS: string, pair: PairResult, signal?: AbortSignal): Promise<ReconnectingSession> {
     const session = new ReconnectingSession(relayWS, pair);
+    signal?.addEventListener("abort", session.close, { once: true });
     try {
+      if (signal?.aborted) throw new ProtocolError("disconnected", "连接已取消");
       await session.connect();
+      if (signal?.aborted) throw new ProtocolError("disconnected", "连接已取消");
       return session;
     } catch (error) {
       session.close();
       throw error;
+    } finally {
+      signal?.removeEventListener("abort", session.close);
     }
   }
 
@@ -512,6 +518,7 @@ class ReconnectingSession implements LiveSession {
 
   private async connect(): Promise<void> {
     if (!pageHidden()) this.recovery.start();
+    noteDial(this.pair.daemonId);
     const controller = new AbortController();
     this.connectAbort = controller;
     let transport: SessionTransport;
@@ -591,11 +598,11 @@ class ReconnectingSession implements LiveSession {
   }
 }
 
-export async function sessionOverWS(relayWS: string, pair: PairResult): Promise<LiveSession> {
+export async function sessionOverWS(relayWS: string, pair: PairResult, signal?: AbortSignal): Promise<LiveSession> {
   if (pair.psk.length !== 32 || pair.daemonPk.length !== 32 || !validDaemonId(pair.daemonId) || !validDeviceId(pair.deviceId)) throw new ProtocolError("invalid_credential", "本机凭证不完整或标识非法");
   if (pair.endpointOrigin !== endpointOrigin(relayWS)) throw new ProtocolError("bad_relay", "凭证不属于当前 relay");
   if (pair.fp !== fingerprint16(pair.daemonPk)) throw new ProtocolError("fp_mismatch", "已存 daemon 指纹不匹配");
-  return ReconnectingSession.create(relayWS, pair);
+  return ReconnectingSession.create(relayWS, pair, signal);
 }
 
 export type { DeviceSummary, LiveSession, SessionEvent } from "./session-types.ts";

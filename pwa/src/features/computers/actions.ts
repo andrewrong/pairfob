@@ -18,9 +18,9 @@ import { applyComposeDraft, bumpViewIncarnation, parkComposeView } from "../sess
 import { computerTitle } from "../../lib/computer-catalog";
 import { deleteCredential } from "../../lib/credentials";
 import { t } from "../../lib/i18n";
-import { ProtocolError, type PairResult } from "../../lib/protocol/client";
+import type { PairResult } from "../../lib/protocol/client";
 import {
-  closeComputerSession, establish, landAfterDisconnect, refreshFromSession, reloadComputers,
+  closeComputerSession, dialComputer, refreshFromSession, reloadComputers,
   startPolling, stopPolling,
 } from "../connection/controller";
 import { askConfirm } from "../../shared/ui/overlay/basic-dialogs";
@@ -66,14 +66,7 @@ export async function resumeComputer(pair: PairResult): Promise<void> {
     return;
   }
   setDialDeferred(false);
-  try {
-    await establish(pair);
-  } catch (error) {
-    await landAfterDisconnect({
-      daemonId: pair.daemonId,
-      error: error instanceof ProtocolError ? error : new ProtocolError("disconnected", t("err.computerConnect")),
-    });
-  }
+  await dialComputer(pair);
 }
 
 /** Retry from the failure page: it stays up (spinning) while the attempt runs. */

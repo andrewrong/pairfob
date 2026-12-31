@@ -30,6 +30,7 @@ export const MUTATION_RPC_TIMEOUT_MS = 45_000;
 export const TERMINAL_RPC_TIMEOUT_MS = 10_000;
 
 type Pending = {
+  answered?: () => void;
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
   timer: ReturnType<typeof setTimeout>;
@@ -48,6 +49,8 @@ export function validateEstablishedFWD(frame: Frame, routeId: Uint8Array): void 
 /** RPC and push semantics shared by relay and P2P frame adapters. */
 export class SessionTransport {
   private pending = new Map<string, Pending>();
+  /** Set by the owner to learn which requests the computer answered. */
+  trackReply?: () => () => void;
   private heartbeat: ReturnType<typeof setInterval> | undefined;
   private heartbeatCounter = 0n;
   private expectedPong: Uint8Array | null = null;
@@ -250,6 +253,7 @@ export class SessionTransport {
    */
   private sealAndSend(id: string, entry: Pending, plaintext: Uint8Array, onSent?: () => void): void {
     try {
+      entry.answered = this.trackReply?.();
       this.sendSealed(plaintext);
       onSent?.();
     } catch (error) {
@@ -351,6 +355,7 @@ export class SessionTransport {
       this.pending.delete(message.id);
       pending.abort.abort();
       this.releaseBulk(pending);
+      pending.answered?.();
       if (message.ok) pending.resolve(message.result);
       else pending.reject(new ProtocolError(message.error.code, message.error.message));
     } catch (error) {
