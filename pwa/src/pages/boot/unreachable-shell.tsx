@@ -1,45 +1,19 @@
-import { MoreHorizontal, RefreshCw, Trash2 } from "lucide-react";
+import { MoreHorizontal, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { computerTitle } from "../../lib/computer-catalog";
 import { t } from "../../lib/i18n";
 import { formatDeviceAge } from "../../lib/ui-model";
-import { forgetComputer, resumeComputer } from "../../features/computers/actions";
-import { computers, credential } from "../../features/computers/catalog-store";
+import { retryComputer } from "../../features/computers/actions";
 import { unreachableHop } from "../../features/connection/connection-path";
-import { connectFailure, setRetryingUnreachable } from "../../features/connection/connection-store";
-import { MenuChoice, showActionSheet } from "../../shared/ui/overlay";
+import { connectFailure } from "../../features/connection/connection-store";
 import { Button, StatusDot } from "../../shared/ui/primitives";
 import { CommandLine } from "../../features/dashboard/components/herd-empty";
+import { openComputerSheet, sheetComputer } from "./computer-sheet";
 import { ConnectionPathCard } from "./connection-path-card";
+import { KickedShell } from "./kicked-shell";
 
 /** Automatic retries while the page is up; each is a read-only reconnect. */
 export const AUTO_RETRY_S = 15;
-
-/** The single paired computer; the page only exists when there is exactly one. */
-function target() {
-  return credential() ?? computers()[0] ?? null;
-}
-
-/** Retry from this page: it stays up (spinning) while the attempt runs. */
-export function retryUnreachable(): void {
-  const pair = target();
-  if (!pair) return;
-  setRetryingUnreachable(true);
-  void resumeComputer(pair);
-}
-
-function openUnreachableSheet(name: string, line: string): void {
-  const pair = target();
-  showActionSheet(t("host.sheetTitle"), (modal) => (
-    <>
-      <MenuChoice modal={modal} icon={<RefreshCw size={18} aria-hidden="true" />} title={t("host.retry")} action={retryUnreachable} />
-      {pair ? (
-        <MenuChoice modal={modal} danger icon={<Trash2 size={18} aria-hidden="true" />} title={t("unreach.forget")}
-          action={() => void forgetComputer(pair.daemonId)} />
-      ) : null}
-    </>
-  ), { subtitle: `${name} · ${line}` });
-}
 
 /**
  * The only paired computer could not be reached. The same frame as the list —
@@ -47,7 +21,12 @@ function openUnreachableSheet(name: string, line: string): void {
  * that side — and a retry at thumb height that also runs by itself.
  */
 export function UnreachableShell({ retrying = false }: { retrying?: boolean }) {
-  const pair = target();
+  // Another page took the computer: nothing is broken, so no steps and no timer.
+  return connectFailure() === "kicked" ? <KickedShell retrying={retrying} /> : <FailureShell retrying={retrying} />;
+}
+
+function FailureShell({ retrying }: { retrying: boolean }) {
+  const pair = sheetComputer();
   const name = pair ? computerTitle(pair) : t("boot.computer");
   const hop = unreachableHop(connectFailure()) ?? "computer";
   const relay = hop === "relay";
@@ -58,11 +37,14 @@ export function UnreachableShell({ retrying = false }: { retrying?: boolean }) {
   useEffect(() => {
     if (retrying) return;
     setLeft(AUTO_RETRY_S);
-    const timer = window.setInterval(() => setLeft((value) => Math.max(0, value - 1)), 1000);
+    // A hidden page does not count down; returning to it retries at once.
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") setLeft((value) => Math.max(0, value - 1));
+    }, 1000);
     return () => window.clearInterval(timer);
   }, [retrying]);
   useEffect(() => {
-    if (!retrying && left === 0) retryUnreachable();
+    if (!retrying && left === 0) retryComputer();
   }, [left, retrying]);
   const node = (state: "ok" | "fail" | "idle", note: string) => ({ state, note });
   const failNote = retrying ? t("path.retrying") : relay ? t("path.unreachable") : t("path.offline");
@@ -79,7 +61,7 @@ export function UnreachableShell({ retrying = false }: { retrying?: boolean }) {
       <header className="herd-head">
         <div className="herd-head-row">
           <Button className="host-title is-off" aria-haspopup="dialog" aria-label={t("host.aria", { host: name, status: line })}
-            onClick={() => openUnreachableSheet(name, line)}>
+            onClick={() => openComputerSheet(name, line)}>
             <StatusDot tone="off" />
             <span className="host-title-text">
               <span className="host-title-name">{name}<MoreHorizontal size={16} aria-hidden="true" /></span>
@@ -111,7 +93,7 @@ export function UnreachableShell({ retrying = false }: { retrying?: boolean }) {
         </ol>
       </section>
       <div className="conn-retry-dock">
-        <Button className="btn btn-primary conn-retry" disabled={retrying} onClick={retryUnreachable}>
+        <Button className="btn btn-primary conn-retry" disabled={retrying} onClick={retryComputer}>
           {retrying ? <span className="spinner conn-retry-spin" aria-hidden="true" /> : <RefreshCw size={18} aria-hidden="true" />}
           {retrying ? t("unreach.retrying") : t("unreach.retryNow")}
         </Button>

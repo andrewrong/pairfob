@@ -182,7 +182,9 @@ export async function landAfterDisconnect(
     setConnectFailure(code || "disconnected");
     setRetryingUnreachable(false);
   });
-  if (!opts.silent) {
+  // The taken-over page says what happened; a notice (or a stale "reconnecting") would repeat it.
+  if (code === "kicked") ctx.ports.clearNotice();
+  else if (!opts.silent) {
     const burned = credentialIsBurned(code) && (code === "revoked" || code === "unpaired");
     if (opts.error) ctx.ports.showError(burned ? FRIENDLY_ERROR.revoked : messageOf(opts.error), true);
     else if (code) {

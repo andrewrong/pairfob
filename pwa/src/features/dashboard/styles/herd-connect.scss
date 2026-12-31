@@ -143,3 +143,9 @@
   .conn-node.is-wait .conn-node-icon,
   .conn-link.is-wait { animation: none; }
 }
+
+/* Taken over by another page: one explanation, one button. */
+.kicked-main { padding: 32px 2px; }
+.kicked-main h1 { margin: 0 0 8px; color: var(--ink); font-size: 1.25rem; }
+.kicked-main p { margin: 0 0 24px; color: var(--muted); }
+.kicked-main .btn:disabled { opacity: 0.5; }

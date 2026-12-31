@@ -112,7 +112,8 @@ function baselines() {
 
 beforeEach(async () => {
   await resetBoardTestDOM();
-  Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+  // The paired computer is only dialed from a visible page.
+  Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
   baselines();
   setLang("zh");
   persisted = []; saveCall = null; resumeCalls = 0; handshakeCalls = 0;
