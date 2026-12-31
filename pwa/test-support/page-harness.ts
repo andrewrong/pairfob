@@ -101,7 +101,7 @@ export async function openPage(state: "visible" | "hidden", hold: HoldStage = "n
   await resetBoardTestDOM();
   setVisibility(state);
   const url = happy.location.href;
-  happy.happyDOM.setURL("https://demo-mac.tail1234.ts.net/");
+  happy.happyDOM.setURL("https://demo-mac.example.ts.net/");
   restore.push(() => happy.happyDOM.setURL(url));
   replace(navigator, "language", "zh-CN");
   replace(navigator, "languages", ["zh-CN"]);
