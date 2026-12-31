@@ -11,7 +11,7 @@ import { initSwipeBack } from "../features/session/pane-actions";
 import { restoreAgentReadingPosition } from "../features/session/chat/agent-chat-controller";
 import { handlePaneKey } from "../features/session/guided/compose";
 import { revealCaretRow, stickBottom } from "../features/session/guided/term";
-import { resumeComputer } from "../features/computers/actions";
+import { resumeComputer, resumeShownPage } from "../features/computers/actions";
 import {
   reconnectLiveSessions,
   recoverVisibleSession,
@@ -210,12 +210,23 @@ function applyNetworkAvailability(available: boolean): void {
 }
 
 function bindNetworkLifecycle(signal: AbortSignal): void {
+  // Both return events can arrive together; only the first sees `wasHidden`.
+  let wasHidden = document.visibilityState !== "visible";
+  const shown = (): void => {
+    const returned = wasHidden;
+    wasHidden = false;
+    resumeShownPage(returned);
+  };
   document.addEventListener("visibilitychange", () => {
     handleFullTerminalVisibility(document.visibilityState === "hidden");
     if (document.visibilityState === "hidden") {
+      wasHidden = true;
       retireAgentTraceRefreshes();
       stopPolling();
-    } else applyNetworkAvailability(navigator.onLine !== false);
+    } else {
+      applyNetworkAvailability(navigator.onLine !== false);
+      shown();
+    }
   }, { signal });
 
   window.addEventListener("online", () => applyNetworkAvailability(true), { signal });
@@ -229,7 +240,9 @@ function bindNetworkLifecycle(signal: AbortSignal): void {
   }, { signal } as AddEventListenerOptions);
 
   window.addEventListener("pageshow", () => {
-    if (document.visibilityState === "visible") applyNetworkAvailability(navigator.onLine !== false);
+    if (document.visibilityState !== "visible") return;
+    applyNetworkAvailability(navigator.onLine !== false);
+    shown();
   }, { signal });
 }
 

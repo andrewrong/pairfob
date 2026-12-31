@@ -107,6 +107,8 @@ describe("the boot frame while connecting", () => {
 
 describe("the single-computer failure page", () => {
   test("it counts down to the next automatic retry", async () => {
+    // A hidden page does not count down.
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
     act(() => {
       setConnectFailure("daemon_offline");
       setPhase("pick");
