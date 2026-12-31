@@ -21,6 +21,9 @@ type TerminalOpen struct {
 	Cols     int
 	Rows     int
 	Takeover bool
+	// Started, if set, is called once the bridge program is running and only
+	// its first frame is awaited.
+	Started func()
 }
 
 type TerminalFrame struct {

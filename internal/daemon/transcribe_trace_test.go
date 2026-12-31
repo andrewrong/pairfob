@@ -112,6 +112,7 @@ type testSpan struct {
 	name, id, parent, trace string
 	start, end              uint64
 	attrs                   map[string]any
+	status                  uint64 // 1 ok, 2 error
 }
 
 type decodedExport struct {
@@ -138,6 +139,9 @@ func decodeExport(t *testing.T, body []byte) decodedExport {
 					start:  pbNum(sp, 7),
 					end:    pbNum(sp, 8),
 					attrs:  pbAttrs(t, sp, 9),
+				}
+				for _, status := range pbSub(t, sp, 15) {
+					s.status = pbNum(status, 3)
 				}
 				out.spans[s.name] = s
 			}

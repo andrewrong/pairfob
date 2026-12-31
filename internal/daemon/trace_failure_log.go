@@ -20,12 +20,13 @@ type traceFailureLog struct {
 	last map[traceFailureKey]time.Time
 }
 
-// due reports whether the failure should be logged now, and if so records it.
-func (l *traceFailureLog) due(key traceFailureKey, now time.Time) bool {
+// due reports whether the failure should be logged now, at most once per
+// interval, and if so records it.
+func (l *traceFailureLog) due(key traceFailureKey, now time.Time, interval time.Duration) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for old, at := range l.last {
-		if now.Sub(at) >= traceFailureLogInterval {
+		if now.Sub(at) >= interval {
 			delete(l.last, old)
 		}
 	}
@@ -44,7 +45,7 @@ func (l *traceFailureLog) due(key traceFailureKey, now time.Time) bool {
 // can name a path or quote the transcript.
 func (e *Engine) logTraceFailure(rpc, paneID string, err error) {
 	key := traceFailureKey{pane: paneID, category: traceFailureCategory(err)}
-	if e.traceFailures.due(key, e.traceNow()) {
+	if e.traceFailures.due(key, e.traceNow(), traceFailureLogInterval) {
 		log.Printf("pairfob: chat read failed rpc=%s pane=%s category=%s", rpc, key.pane, key.category)
 	}
 }

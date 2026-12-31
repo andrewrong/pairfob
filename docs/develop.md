@@ -106,13 +106,46 @@ roots or `PAIRFOB_ALLOWED_ROOTS`.
 Cross-compile downloadable binaries with `./scripts/release.sh` (SemVer from
 `git tag vX.Y.Z`).
 
-## Voice input tracing
+## Tracing
 
 Set `PAIRFOB_OTLP_TRACES_ENDPOINT` to a full OTLP/HTTP URL (protobuf), for
 example `http://127.0.0.1:10428/insert/opentelemetry/v1/traces` for the local
-VictoriaTraces. Unset or empty disables export completely. Each
+VictoriaTraces. Unset or empty disables export completely.
+
+Each
 `TranscribeAudio` call yields `voice.transcribe` with children `phone.record`,
 `phone.upload` (from the phone's `client_timing`) and `typeless.request`; the
 `request.id` attribute equals the `X-Request-Id` sent to typeless. Spans carry
 no transcript, path, device id or URL. Browse them at
 `http://127.0.0.1:10428/select/vmui` filtered by `service=pairfob`.
+
+Each `TerminalOpen` with valid parameters yields `terminal.open` with one child
+per stage reached: `find_pane`, `spawn`, `first_frame`, `register`, `reply`. A
+failure marks the root and the last child as errors, with `error.kind` set to the
+reason and `exit_code` when the Herdr program exited. Spans carry no pane id,
+path, terminal text, stderr or URL.
+
+A failed open also writes one daemon log line, with or without an endpoint, at
+most once per pane and reason in 10 seconds:
+
+```
+pairfob: terminal open failed rpc=TerminalOpen pane=w0:p1 stage=first_frame reason=server_connection exit=1 elapsed_ms=40 herdr=0.9.5
+```
+
+`exit` is `none` when there is no exit code. `herdr` comes from the program's
+`--version`, asked after the failure, and is `unknown` unless the output is
+`herdr N.N.N`.
+
+| reason | meaning |
+| --- | --- |
+| `binary_missing` | the Herdr program was not found |
+| `not_executable` | the Herdr program cannot be executed |
+| `spawn` | the program could not be started for another cause |
+| `timeout` | no first frame (or no pane list) in time |
+| `server_connection` | Herdr lost or could not reach its server |
+| `pane_missing` | the pane no longer exists |
+| `already_attached` | the terminal is already controlled |
+| `bad_record` | the program sent a record pairfob cannot read |
+| `closed_record` | the program reported the terminal closed |
+| `exited` | the program exited without a first frame, cause not recognised |
+| `other` | anything else |

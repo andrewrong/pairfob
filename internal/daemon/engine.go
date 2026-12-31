@@ -172,7 +172,7 @@ type Engine struct {
 	// time.Sleep. Tests inject a recorder instead of waiting.
 	transcribeSleep func(time.Duration)
 
-	// otlp exports TranscribeAudio traces; nil (the default) means disabled.
+	// otlp exports TranscribeAudio and TerminalOpen traces; nil (the default) means disabled.
 	otlpOnce sync.Once
 	otlp     *otlpExporter
 
@@ -201,7 +201,9 @@ type Engine struct {
 
 	traceWatch    traceWatchState
 	traceFailures traceFailureLog
-	chain         sessionChain
+	// terminalOpenFailures throttles the failed terminal open log line.
+	terminalOpenFailures traceFailureLog
+	chain                sessionChain
 }
 
 const PairingTTLDefault = 180 * time.Second
