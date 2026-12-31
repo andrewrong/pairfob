@@ -77,7 +77,9 @@ Choose checks by change scope and stage; the full rules are in
 - Before delivering backend, protocol, cross-module contract or release-tooling
   changes, run `./scripts/verify.sh` once on the final candidate. This includes
   gofmt, vet, Go tests (including race), vulnerability checks, PWA tests, typechecks and production builds. Regenerate changed protocol
-  vectors with `go run ./cmd/genvectors` first.
+  vectors with `go run ./cmd/genvectors` first. In `verify-go.sh`, a govulncheck
+  finding or failure only warns on a pull request that leaves `go.mod`, `go.sum`
+  and `mise.toml` unchanged; it blocks other pull requests, main and local runs.
 - Reuse passed checks while their inputs, dependencies, configuration and
   relevant environment remain unchanged. Rerun checks affected by later edits;
   a new commit or status request alone does not require another full run.
