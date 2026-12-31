@@ -3,6 +3,7 @@ import { jsonFrame, Typ } from "./envelope.ts";
 import { ProtocolError } from "./errors.ts";
 import { envelopeError, openWS, send, Z16 } from "./frame-socket.ts";
 import { helloClientBody, muxProtocolFromRelayURL, muxSubprotocol, sessionAttachBody } from "./mux.ts";
+import { trackReply } from "./page-return.ts";
 import type { PairResult } from "./pair-ws.ts";
 import { connectionTrace, type RelayWarmup } from "./relay-warmup.ts";
 import { establishSessionEpoch } from "./session-handshake.ts";
@@ -41,6 +42,7 @@ export async function connectSession(
     if (signal?.aborted) throw new ProtocolError("disconnected", "连接已取消");
     transport = new SessionTransport(socket, epoch.routeId, epoch.c2s, epoch.s2c, emit);
     transport.recoveryDiagnostic = recovery;
+    transport.trackReply = () => trackReply(pair.daemonId);
     // A fresh encrypted response is still required before enabling operations.
     await transport.rpc("Ping", { t_ms: Date.now() }, 8_000);
     if (signal?.aborted) throw new ProtocolError("disconnected", "连接已取消");

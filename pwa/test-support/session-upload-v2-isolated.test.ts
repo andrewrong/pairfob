@@ -21,7 +21,7 @@ mock.module("../src/lib/protocol/session-handshake", () => ({
   establishSessionEpoch: async (channel: Wire) => channel.epoch(),
 }));
 const { sessionOverWS } = await import("../src/lib/protocol/session-ws") as {
-  sessionOverWS(url: string, pair: object, opts: object): Promise<Live>;
+  sessionOverWS(url: string, pair: object): Promise<Live>;
 };
 
 const pk = new Uint8Array(32).fill(3);
@@ -83,7 +83,7 @@ async function learnUploadV2(live: Live, wire: Wire, priorGetConfigs = 0) {
 
 async function withSession(run: (live: Live) => Promise<void>) {
   relay = new Wire("relay", 1);
-  const live = await sessionOverWS("wss://pairfob.com/v2/ws", pair as never, {});
+  const live = await sessionOverWS("wss://pairfob.com/v2/ws", pair as never);
   try {
     await run(live);
   } finally {

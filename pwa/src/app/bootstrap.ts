@@ -4,6 +4,7 @@ import { bindLegacyGestureBoundary } from "../lib/gesture-boundary";
 import { detectLang, initI18n, langPref, setLang, t } from "../lib/i18n";
 import { messageOf } from "../lib/notices";
 import { loadOriginConfig, originConfigErrorIsRecoverable } from "../lib/origin-config";
+import { pageLeft, pageReturned } from "../lib/protocol/page-return";
 import { deleteLegacyAttachmentJournal } from "../features/session/attachments/attachments-runtime";
 import { registerSessionView } from "../features/session/register";
 import { handleFullTerminalVisibility } from "../features/session/full-terminal/full-terminal";
@@ -212,19 +213,23 @@ function applyNetworkAvailability(available: boolean): void {
 function bindNetworkLifecycle(signal: AbortSignal): void {
   // Both return events can arrive together; only the first sees `wasHidden`.
   let wasHidden = document.visibilityState !== "visible";
+  pageLeft();
   const shown = (): void => {
     const returned = wasHidden;
     wasHidden = false;
+    // Before anything below sends a request.
+    if (returned) pageReturned();
+    applyNetworkAvailability(navigator.onLine !== false);
     resumeShownPage(returned);
   };
   document.addEventListener("visibilitychange", () => {
     handleFullTerminalVisibility(document.visibilityState === "hidden");
     if (document.visibilityState === "hidden") {
       wasHidden = true;
+      pageLeft();
       retireAgentTraceRefreshes();
       stopPolling();
     } else {
-      applyNetworkAvailability(navigator.onLine !== false);
       shown();
     }
   }, { signal });
@@ -241,7 +246,6 @@ function bindNetworkLifecycle(signal: AbortSignal): void {
 
   window.addEventListener("pageshow", () => {
     if (document.visibilityState !== "visible") return;
-    applyNetworkAvailability(navigator.onLine !== false);
     shown();
   }, { signal });
 }

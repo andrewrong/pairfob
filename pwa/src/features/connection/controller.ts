@@ -7,6 +7,7 @@ import {
   type PairResult,
   type SessionEvent,
 } from "../../lib/protocol/client";
+import { takeLateKick } from "../../lib/protocol/page-return";
 import type { ReconnectReason } from "../../lib/protocol/session-types";
 import { ComputerSessions, type SessionConnector } from "../computers/session-pool";
 import { dashboardStore, selectedAgent, setRefreshBusy } from "../dashboard/catalog-store";
@@ -118,8 +119,8 @@ export function paneFallbackDelayMs(): number {
   return panePollDelayMs(isAgentChat(), selectedAgent()?.status === "working", unchanged);
 }
 const computerSessions = new ComputerSessions(3);
-const connectComputerSession: SessionConnector = (credential) => {
-  const session = sessionOverWS(wsURLForOrigin(credential.endpointOrigin, credential.daemonId), credential);
+const connectComputerSession: SessionConnector = (credential, signal) => {
+  const session = sessionOverWS(wsURLForOrigin(credential.endpointOrigin, credential.daemonId), credential, signal);
   watchUserSends(session);
   return session;
 };
@@ -202,7 +203,22 @@ export async function landAfterDisconnect(opts: {
   error?: unknown;
   silent?: boolean;
 }): Promise<void> {
-  await landConnection(lifecycle, opts);
+  const code = await landConnection(lifecycle, opts);
+  const pair = computersStore.get().credential;
+  // A kick that arrived late, from the time in the background: take the computer back once.
+  if (code === "kicked" && pair && takeLateKick(pair.daemonId)) await dialComputer(pair);
+}
+
+/** Establish, landing on the failure page when the attempt fails. */
+export async function dialComputer(pair: PairResult): Promise<void> {
+  try {
+    await establish(pair);
+  } catch (error) {
+    await landAfterDisconnect({
+      daemonId: pair.daemonId,
+      error: error instanceof ProtocolError ? error : new ProtocolError("disconnected", t("err.computerConnect")),
+    });
+  }
 }
 
 export async function establish(pair: PairResult, connect: SessionConnector = connectComputerSession): Promise<void> {

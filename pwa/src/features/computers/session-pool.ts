@@ -14,7 +14,8 @@ type SessionEntry = {
   lastLatencyMs: number | null;
 };
 
-export type SessionConnector = (pair: PairResult) => Promise<LiveSession>;
+/** `signal` aborts an attempt nobody wants any more; the connector closes its socket. */
+export type SessionConnector = (pair: PairResult, signal?: AbortSignal) => Promise<LiveSession>;
 export type SessionListener = (daemonId: string, session: LiveSession, event: SessionEvent) => void;
 
 export type ActivatedSession = {
@@ -43,12 +44,23 @@ export class ComputerSessions {
   private readonly entries = new Map<string, SessionEntry>();
   private activation = 0;
   private readonly epochs = new Map<string, number>();
+  private readonly pending = new Map<string, AbortController>();
 
   constructor(private readonly maxEntries = 3) {
     if (!Number.isSafeInteger(maxEntries) || maxEntries < 1) throw new RangeError("maxEntries must be positive");
   }
 
+  /** Close and void the attempt still connecting to this daemon, if any. */
+  cancelPending(daemonId: string): void {
+    const attempt = this.pending.get(daemonId);
+    if (!attempt) return;
+    this.pending.delete(daemonId);
+    this.epochs.set(daemonId, (this.epochs.get(daemonId) ?? 0) + 1);
+    attempt.abort();
+  }
+
   async activate(pair: PairResult, connect: SessionConnector): Promise<ActivatedSession> {
+    this.cancelPending(pair.daemonId);
     const epoch = (this.epochs.get(pair.daemonId) ?? 0) + 1;
     this.epochs.set(pair.daemonId, epoch);
     const existing = this.entries.get(pair.daemonId);
@@ -58,7 +70,18 @@ export class ComputerSessions {
     }
     if (existing) this.remove(pair.daemonId, existing.session);
 
-    const session = await connect(pair);
+    const attempt = new AbortController();
+    this.pending.set(pair.daemonId, attempt);
+    let session: LiveSession;
+    try {
+      session = await connect(pair, attempt.signal);
+    } catch (error) {
+      // A voided attempt's failure is nobody's news.
+      if (attempt.signal.aborted) throw new SupersededActivationError(pair.daemonId);
+      throw error;
+    } finally {
+      if (this.pending.get(pair.daemonId) === attempt) this.pending.delete(pair.daemonId);
+    }
     if (this.epochs.get(pair.daemonId) !== epoch) {
       // A newer activation for this daemon owns the slot. Never insert the
       // superseded transport over it and never let it evict a current entry.
