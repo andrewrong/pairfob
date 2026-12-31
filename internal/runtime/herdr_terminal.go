@@ -72,6 +72,7 @@ func (h *Herdr) OpenTerminal(ctx context.Context, open TerminalOpen) (TerminalCo
 	args = append(args, "--cols", strconv.Itoa(open.Cols), "--rows", strconv.Itoa(open.Rows))
 
 	cmd := exec.Command(binary, args...)
+	cmd.Env = herdrEnvironment()
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, spawnFailure(terminalOpenFault(err.Error(), err), err)
