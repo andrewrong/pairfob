@@ -11,6 +11,8 @@ import (
 
 var errHerdrNotFound = errors.New("Herdr CLI was not found; install Herdr on this computer")
 
+var errHerdrNotExecutable = errors.New("Herdr path is not an executable file")
+
 // HerdrInstallation is a local diagnosis, not an extension to the phone RPC.
 type HerdrInstallation struct {
 	State      string
@@ -106,7 +108,7 @@ func executableHerdr(path string) (string, error) {
 		return "", fmt.Errorf("inspect Herdr executable %s: %w", path, err)
 	}
 	if !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
-		return "", fmt.Errorf("Herdr path is not an executable file: %s", path)
+		return "", fmt.Errorf("%w: %s", errHerdrNotExecutable, path)
 	}
 	return filepath.Abs(path)
 }

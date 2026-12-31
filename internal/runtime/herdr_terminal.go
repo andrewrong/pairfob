@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -16,6 +17,13 @@ import (
 
 const maxHerdrTerminalFrameBytes = 4 << 20
 
+// A child that fails before its first frame gets this long to exit, so its exit
+// status and complete stderr can be read. Together they stay within 500ms.
+const (
+	herdrTerminalExitWait = 400 * time.Millisecond
+	herdrTerminalIOWait   = 100 * time.Millisecond
+)
+
 type herdrTerminal struct {
 	cmd       *exec.Cmd
 	stdin     io.WriteCloser
@@ -23,6 +31,12 @@ type herdrTerminal struct {
 	done      chan struct{}
 	closeOnce sync.Once
 	writeMu   sync.Mutex
+}
+
+// herdrFirst is the child's answer to an open: a frame, or why there is none.
+type herdrFirst struct {
+	event   TerminalEvent
+	failure *TerminalOpenError // set without Err when there is no frame
 }
 
 type herdrTerminalRecord struct {
@@ -42,7 +56,7 @@ func (h *Herdr) OpenTerminal(ctx context.Context, open TerminalOpen) (TerminalCo
 	}
 	binary, err := h.resolveBinary()
 	if err != nil {
-		return nil, err
+		return nil, spawnFailure(err, err)
 	}
 	args := make([]string, 0, 12)
 	if open.Session.Name != "" {
@@ -60,40 +74,46 @@ func (h *Herdr) OpenTerminal(ctx context.Context, open TerminalOpen) (TerminalCo
 	cmd := exec.Command(binary, args...)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
-		return nil, terminalOpenFault(err.Error(), err)
+		return nil, spawnFailure(terminalOpenFault(err.Error(), err), err)
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		_ = stdin.Close()
-		return nil, terminalOpenFault(err.Error(), err)
+		return nil, spawnFailure(terminalOpenFault(err.Error(), err), err)
 	}
 	stderr := &boundedText{remaining: 4096}
 	cmd.Stderr = stderr
+	cmd.WaitDelay = herdrTerminalIOWait
 	if err := cmd.Start(); err != nil {
 		_ = stdin.Close()
-		return nil, terminalOpenFault(err.Error(), err)
+		return nil, spawnFailure(terminalOpenFault(err.Error(), err), err)
+	}
+	if open.Started != nil {
+		open.Started()
 	}
 	controller := &herdrTerminal{
 		cmd: cmd, stdin: stdin, events: make(chan TerminalEvent, 16), done: make(chan struct{}),
 	}
-	first := make(chan TerminalEvent, 1)
+	first := make(chan herdrFirst, 1)
 	go controller.read(stdout, first, stderr)
 
 	select {
-	case event := <-first:
-		if event.Frame != nil {
-			controller.events <- event
+	case answer := <-first:
+		if answer.failure == nil {
+			controller.events <- answer.event
 			return controller, nil
 		}
 		_ = controller.Close()
 		reason := "terminal bridge closed before its first frame"
-		if event.Closed != nil && event.Closed.Reason != "" {
-			reason = event.Closed.Reason
+		closed := answer.event.Closed
+		if closed.Reason != "" {
+			reason = closed.Reason
 		}
-		return nil, terminalOpenFault(reason, event.Closed.Err)
+		answer.failure.Err = terminalOpenFault(reason, closed.Err)
+		return nil, answer.failure
 	case <-ctx.Done():
 		_ = controller.Close()
-		return nil, &Fault{Code: CodeTimeout, Operation: "terminal.open", Outcome: OutcomeNotApplied, Retry: RetryUserOnly, SafeMessage: "terminal bridge did not become ready", Cause: ctx.Err()}
+		return nil, &TerminalOpenError{Stage: StageFirstFrame, Reason: ReasonTimeout, Err: &Fault{Code: CodeTimeout, Operation: "terminal.open", Outcome: OutcomeNotApplied, Retry: RetryUserOnly, SafeMessage: "terminal bridge did not become ready", Cause: ctx.Err()}}
 	}
 }
 
@@ -169,60 +189,125 @@ func (t *herdrTerminal) Close() error {
 	return closeErr
 }
 
-func (t *herdrTerminal) read(stdout io.Reader, first chan<- TerminalEvent, stderr *boundedText) {
+func (t *herdrTerminal) read(stdout io.Reader, first chan<- herdrFirst, stderr *boundedText) {
 	defer close(t.events)
 	defer close(t.done)
 	defer func() { _ = t.cmd.Wait() }()
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 64*1024), 8<<20)
 	firstPending := true
-	emit := func(event TerminalEvent) {
-		if firstPending {
-			firstPending = false
-			first <- event
+	// emit passes on a record; reason classifies it when it ends an open.
+	emit := func(event TerminalEvent, reason TerminalOpenReason) {
+		if !firstPending {
+			t.events <- event
 			return
 		}
-		t.events <- event
+		firstPending = false
+		answer := herdrFirst{event: event}
+		if event.Frame == nil {
+			answer.failure = t.reap(reason, event.Closed.Reason, stderr)
+		}
+		first <- answer
 	}
 	for scanner.Scan() {
 		var record herdrTerminalRecord
 		if err := json.Unmarshal(scanner.Bytes(), &record); err != nil {
-			emit(TerminalEvent{Closed: &TerminalClosed{Reason: "Herdr terminal bridge returned invalid JSON", Err: err}})
+			emit(TerminalEvent{Closed: &TerminalClosed{Reason: "Herdr terminal bridge returned invalid JSON", Err: err}}, ReasonBadRecord)
 			return
 		}
 		switch record.Type {
 		case "terminal.frame":
 			if record.Sequence == 0 || record.Encoding != "ansi" || !ValidTerminalSize(record.Width, record.Height) {
-				emit(TerminalEvent{Closed: &TerminalClosed{Reason: "Herdr terminal frame metadata is invalid"}})
+				emit(TerminalEvent{Closed: &TerminalClosed{Reason: "Herdr terminal frame metadata is invalid"}}, ReasonBadRecord)
 				return
 			}
 			data, err := base64.StdEncoding.DecodeString(record.Bytes)
 			if err != nil || len(data) > maxHerdrTerminalFrameBytes || base64.StdEncoding.EncodeToString(data) != record.Bytes {
-				emit(TerminalEvent{Closed: &TerminalClosed{Reason: "Herdr terminal frame is invalid or too large", Err: err}})
+				emit(TerminalEvent{Closed: &TerminalClosed{Reason: "Herdr terminal frame is invalid or too large", Err: err}}, ReasonBadRecord)
 				return
 			}
 			emit(TerminalEvent{Frame: &TerminalFrame{
 				Sequence: record.Sequence, Width: record.Width, Height: record.Height, Full: record.Full, Data: data,
-			}})
+			}}, "")
 		case "terminal.closed":
-			emit(TerminalEvent{Closed: &TerminalClosed{Reason: record.Reason}})
+			emit(TerminalEvent{Closed: &TerminalClosed{Reason: record.Reason}}, ReasonClosedRecord)
 			return
 		default:
-			emit(TerminalEvent{Closed: &TerminalClosed{Reason: "Herdr terminal bridge returned an unknown record"}})
+			emit(TerminalEvent{Closed: &TerminalClosed{Reason: "Herdr terminal bridge returned an unknown record"}}, ReasonBadRecord)
 			return
 		}
 	}
 	err := scanner.Err()
+	// Before the first frame, wait for the child so that its stderr is complete.
+	var failure *TerminalOpenError
+	if firstPending {
+		unexplained := ReasonExited
+		if err != nil {
+			unexplained = ReasonBadRecord
+		}
+		failure = t.reap(unexplained, "", stderr)
+	}
 	reason := strings.TrimSpace(stderr.String())
 	if reason == "" {
 		reason = "Herdr terminal bridge closed"
 	}
 	event := TerminalEvent{Closed: &TerminalClosed{Reason: reason, Err: err}}
 	if firstPending {
-		first <- event
+		first <- herdrFirst{event: event, failure: failure}
 	} else {
 		t.events <- event
 	}
+}
+
+// reap ends a child that gave no frame and describes the failure. Only the
+// read goroutine calls it, after it has finished reading stdout.
+func (t *herdrTerminal) reap(reason TerminalOpenReason, record string, stderr *boundedText) *TerminalOpenError {
+	exited := make(chan struct{})
+	go func() {
+		defer close(exited)
+		_ = t.cmd.Wait() // the outcome is read from ProcessState
+	}()
+	select {
+	case <-exited:
+	case <-time.After(herdrTerminalExitWait):
+		_ = t.cmd.Process.Kill()
+		<-exited
+	}
+	failure := &TerminalOpenError{Stage: StageFirstFrame, Reason: herdrTextReason(record+"\n"+stderr.String(), reason)}
+	// ExitCode is negative for a child ended by a signal, including ours.
+	if state := t.cmd.ProcessState; state != nil && state.ExitCode() >= 0 {
+		failure.ExitCode, failure.Exited = state.ExitCode(), true
+	}
+	return failure
+}
+
+// herdrTextReason recognises a few Herdr messages; anything else keeps the
+// reason given by how the child ended. The text itself goes no further.
+func herdrTextReason(text string, otherwise TerminalOpenReason) TerminalOpenReason {
+	lower := strings.ToLower(text)
+	has := func(part string) bool { return strings.Contains(lower, part) }
+	switch {
+	case has("lost connection to server") || has("connect") && has("socket"):
+		return ReasonServerConnection
+	case has("pane not found") || has("pane_not_found") || has("terminal not found"):
+		return ReasonPaneMissing
+	case has("already attached"):
+		return ReasonAlreadyAttached
+	}
+	return otherwise
+}
+
+// spawnFailure describes an open that never got a running child. reply is the
+// error the caller answers with; cause decides the reason.
+func spawnFailure(reply, cause error) error {
+	reason := ReasonSpawn
+	switch {
+	case errors.Is(cause, errHerdrNotFound) || errors.Is(cause, fs.ErrNotExist):
+		reason = ReasonBinaryMissing
+	case errors.Is(cause, errHerdrNotExecutable) || errors.Is(cause, fs.ErrPermission):
+		reason = ReasonNotExecutable
+	}
+	return &TerminalOpenError{Stage: StageSpawn, Reason: reason, Err: reply}
 }
 
 func terminalOpenFault(message string, cause error) error {

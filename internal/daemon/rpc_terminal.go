@@ -43,17 +43,21 @@ func (e *Engine) rpcTerminalOpen(s *sess, id string, params json.RawMessage) {
 		e.replyErr(s, id, "invalid_argument", "invalid terminal open params")
 		return
 	}
+	report := e.newTerminalOpenReport(p.PaneID)
 	opener, ok := e.RT.(runtime.TerminalOpener)
 	if !ok {
+		report.fail(runtime.ReasonOther, nil)
 		e.replyErr(s, id, "unsupported", "the live runtime does not support terminal streams")
 		return
 	}
 	pane, err := e.findPane(p.Session, p.PaneID)
 	if err != nil {
+		report.fail(findPaneReason(err), nil)
 		e.replyRuntimeErr(s, id, err, "pane_not_found")
 		return
 	}
 	if pane == nil {
+		report.fail(runtime.ReasonPaneMissing, nil)
 		e.replyErr(s, id, "pane_not_found", "pane is no longer available")
 		return
 	}
@@ -66,18 +70,24 @@ func (e *Engine) rpcTerminalOpen(s *sess, id string, params json.RawMessage) {
 		// Herdr still enforces takeover against controllers owned elsewhere.
 		closeSessionTerminal(s)
 	}
+	report.enter(runtime.StageSpawn)
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	controller, err := opener.OpenTerminal(ctx, runtime.TerminalOpen{
 		Session: runtimeSession(p.Session), PaneID: p.PaneID, Cols: p.Cols, Rows: p.Rows, Takeover: p.Takeover,
+		Started: func() { report.enter(runtime.StageFirstFrame) },
 	})
 	cancel()
 	if err != nil {
+		report.fail(runtime.ReasonOther, err)
 		e.replyRuntimeErr(s, id, err, "pane_not_found")
 		return
 	}
+	report.enter(runtime.StageFirstFrame) // a runtime with no program to start
+	report.enter(stageRegister)
 	terminalID, err := newTerminalID()
 	if err != nil {
 		_ = controller.Close()
+		report.fail(runtime.ReasonOther, err)
 		e.replyErr(s, id, "internal", "could not create terminal session")
 		return
 	}
@@ -86,18 +96,22 @@ func (e *Engine) rpcTerminalOpen(s *sess, id string, params json.RawMessage) {
 	if s.terminal != nil {
 		s.terminalMu.Unlock()
 		_ = controller.Close()
+		report.fail(runtime.ReasonAlreadyAttached, nil)
 		e.replyErr(s, id, "conflict", "this phone session already controls a terminal")
 		return
 	}
 	s.terminal = slot
 	s.terminalMu.Unlock()
+	report.enter(stageReply)
 	if !e.reply(s, id, map[string]any{
 		"operation_id": p.OperationID, "terminal_id": slot.id, "pane_id": slot.paneID,
 		"cols": p.Cols, "rows": p.Rows, "encoding": "ansi",
 	}) {
+		report.fail(runtime.ReasonOther, nil)
 		closeSessionTerminal(s)
 		return
 	}
+	report.succeed()
 	e.audit("terminal_open", map[string]any{
 		"device_id": s.deviceID, "operation_id": p.OperationID, "pane_id": p.PaneID,
 		"cols": p.Cols, "rows": p.Rows, "takeover": p.Takeover,
